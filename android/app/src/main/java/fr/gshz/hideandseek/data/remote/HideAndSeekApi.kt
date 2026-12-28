@@ -48,7 +48,6 @@ import fr.gshz.hideandseek.data.remote.dto.SetHidingZoneRequest
 import fr.gshz.hideandseek.data.remote.dto.StreetNetworkDto
 import fr.gshz.hideandseek.data.remote.dto.TeamDto
 import fr.gshz.hideandseek.data.remote.dto.TeamRequest
-import fr.gshz.hideandseek.data.remote.dto.TrafficAlertsDto
 import fr.gshz.hideandseek.data.remote.dto.TimeTrapDto
 import fr.gshz.hideandseek.data.remote.dto.TimeTrapResolutionRequest
 import fr.gshz.hideandseek.data.remote.dto.GtfsRealtimeProbeDto
@@ -102,9 +101,6 @@ interface HideAndSeekApi {
         @Query("stationId") stationId: String,
         @Query("fullDay") fullDay: Boolean = false,
     ): StationDeparturesDto
-
-    @GET
-    suspend fun getTrafficAlerts(@Url url: String): TrafficAlertsDto
 
     @POST
     suspend fun joinGame(@Url url: String, @Body body: JoinRequest): JoinDto
@@ -341,7 +337,6 @@ interface HideAndSeekApi {
         @Part file: MultipartBody.Part,
         @Part("name") name: RequestBody,
         @Part("realtimeUrl") realtimeUrl: RequestBody? = null,
-        @Part("realtimeAlertsUrl") realtimeAlertsUrl: RequestBody? = null,
         @Part("realtimeProvider") realtimeProvider: RequestBody? = null,
         @Part("realtimeProfile") realtimeProfile: RequestBody? = null,
     ): GtfsSourceDto

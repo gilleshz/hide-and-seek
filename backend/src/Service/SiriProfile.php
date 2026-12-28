@@ -27,7 +27,6 @@ final readonly class SiriProfile
         public array $aliases = [],
         public array $cities = [],
         public bool $cityOptional = false,
-        public ?string $alertsEndpoint = null,
         public ?string $areaRefTemplate = null,
         public ?string $stationStopPattern = null,
         public ?string $modeStopPattern = null,

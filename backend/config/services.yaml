@@ -45,7 +45,6 @@ parameters:
             query:
                 GetStopIdInsteadOfStopCode: 'true'
             line_ref: '{number}'
-            alerts_endpoint: 'https://api.cts-strasbourg.eu/v1/siri/2.0/general-message'
             aliases: ['CTS']
             cities: ['Strasbourg']
         tcl:
@@ -58,7 +57,6 @@ parameters:
                 password: '%env(default::SYTRAL_SIRI_PASSWORD)%'
                 password_required: true
             line_ref: 'ActIV:Line::{code}:SYTRAL'
-            alerts_endpoint: 'https://data.grandlyon.com/siri-lite/2.0/situation-exchange.json'
             aliases: ['SYTRAL']
             cities: ['Lyon']
     app.gtfs_storage_dir: '%env(GTFS_STORAGE_DIR)%'
@@ -113,7 +111,6 @@ when@test:
                 query:
                     GetStopIdInsteadOfStopCode: 'true'
                 line_ref: '{code}'
-                alerts_endpoint: 'https://1.1.1.1/cts-alerts'
                 aliases: ['CTS']
                 cities: ['Strasbourg']
             tcl:
@@ -126,7 +123,6 @@ when@test:
                     password: '%env(default::SYTRAL_SIRI_PASSWORD)%'
                     password_required: true
                 line_ref: '{code}'
-                alerts_endpoint: 'https://1.1.1.1/tcl-alerts'
                 aliases: ['SYTRAL']
                 cities: ['Lyon']
     services:

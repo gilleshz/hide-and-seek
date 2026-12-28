@@ -66,7 +66,7 @@ final class GtfsRtDecoderTest extends TestCase
     }
 
     #[Test]
-    public function itAggregatesAllActivePeriodsIntoMinStartAndMaxEnd(): void
+    public function itReportsAnAlertOnlyFeedAsSuch(): void
     {
         $decoded = $this->decodeFeed(<<<'PY'
             import sys
@@ -78,26 +78,10 @@ final class GtfsRtDecoderTest extends TestCase
             entity.id = "alert-1"
             alert = entity.alert
             alert.cause = pb.Alert.Cause.Value("STRIKE")
-            alert.effect = pb.Alert.Effect.Value("NO_SERVICE")
-            first = alert.active_period.add()
-            first.start = 200
-            first.end = 300
-            second = alert.active_period.add()
-            second.start = 100
-            third = alert.active_period.add()
-            third.end = 500
             open(sys.argv[1], "wb").write(feed.SerializeToString())
             PY);
 
         self::assertSame('alert', $decoded['type']);
-        $alerts = $decoded['alerts'] ?? null;
-        self::assertIsArray($alerts);
-        self::assertCount(1, $alerts);
-        $alert = $alerts[0];
-        self::assertIsArray($alert);
-        self::assertSame('alert-1', $alert['id']);
-        self::assertSame(100, $alert['validFrom']);
-        self::assertSame(500, $alert['validUntil']);
     }
 
     /**

@@ -249,7 +249,6 @@ fun MapScreen(
             drawingViewModel.addSearchAreaConstraint(lat, lng, radius)
         },
         onTransitLineTapped = sessionViewModel::toggleTransitFocus,
-        onTrafficAlertsOpened = sessionViewModel::markTrafficAlertsSeen,
         timetableState = timetableState,
         onTimetableTapped = { station ->
             station.stationId?.let { stationId -> timetableViewModel.open(stationId, station.label) }
@@ -500,7 +499,6 @@ internal fun MapContent(
     onUnmarkStation: (String) -> Unit = {},
     onConstrainSearchArea: (Double, Double, Double) -> Unit = { _, _, _ -> },
     onTransitLineTapped: (String) -> Unit = {},
-    onTrafficAlertsOpened: () -> Unit = {},
     timetableState: TimetableUiState = TimetableUiState(),
     onTimetableTapped: (StationTooltipData) -> Unit = {},
     onTimetableRetry: () -> Unit = {},
@@ -511,11 +509,6 @@ internal fun MapContent(
     val recenterCounter = remember { mutableStateOf(0) }
     // Freezing the timer here keeps the bonus tally out of the score.
     val frozenHidingSeconds = remember { mutableStateOf<Long?>(null) }
-    // Null when closed; a non-null line filter means the sheet opened from the departure board.
-    var trafficSheet by remember { mutableStateOf<TrafficSheetRequest?>(null) }
-    LaunchedEffect(trafficSheet) {
-        if (trafficSheet != null) onTrafficAlertsOpened()
-    }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -550,7 +543,6 @@ internal fun MapContent(
                     navigation = navigation,
                     onEndRoundClick = { frozenHidingSeconds.value = uiState.roundTimerSeconds ?: 0L },
                     onEnterDrawing = drawingActions.onEnterDrawing,
-                    onOpenTrafficAlerts = { trafficSheet = TrafficSheetRequest() },
                     fabActions = MapFabActions(
                         onRecenter = { recenterCounter.value++ },
                         onEnterSimulation = onEnterSimulation,
@@ -575,7 +567,6 @@ internal fun MapContent(
                 styleSource = uiState.currentStyleSource,
                 navigation = navigation,
                 onTransitLineTapped = onTransitLineTapped,
-                onLineAlertsTapped = { lineRef -> trafficSheet = TrafficSheetRequest(lineRef) },
                 timetableState = timetableState,
                 onTimetableTapped = onTimetableTapped,
                 onTimetableRetry = onTimetableRetry,
@@ -594,14 +585,6 @@ internal fun MapContent(
             )
             RandomTargetCard(uiState, Modifier.align(Alignment.TopCenter))
         }
-    }
-    trafficSheet?.let { request ->
-        TrafficAlertsSheet(
-            state = uiState.trafficAlerts,
-            lineFilter = request.lineFilter,
-            lineColors = uiState.transitLineColors,
-            onDismissRequest = { trafficSheet = null },
-        )
     }
     uiState.pendingTrapDetection?.let { trap ->
         TimeTrapDetectionDialog(
@@ -644,7 +627,6 @@ private fun BoxScope.MapContentLayout(
     navigation: MapNavigation,
     seekerOverlay: SeekerMarkerOverlay = SeekerMarkerOverlay(),
     onTransitLineTapped: (String) -> Unit = {},
-    onLineAlertsTapped: (String) -> Unit = {},
     timetableState: TimetableUiState = TimetableUiState(),
     onTimetableTapped: (StationTooltipData) -> Unit = {},
     onTimetableRetry: () -> Unit = {},
@@ -686,16 +668,12 @@ private fun BoxScope.MapContentLayout(
         onEnterSimulation = onEnterSimulation,
         navigation = navigation,
         onTransitLineTapped = onTransitLineTapped,
-        onLineAlertsTapped = onLineAlertsTapped,
         timetableState = timetableState,
         onTimetableRetry = onTimetableRetry,
         onTimetableClose = onTimetableClose,
         onTimetableToggleFullDay = onTimetableToggleFullDay,
     )
 }
-
-/** A null [lineFilter] is the chip's full list; a line ref is the departure board's filtered view. */
-private data class TrafficSheetRequest(val lineFilter: String? = null)
 
 private fun zoneOverlayState(
     uiState: MapUiState,
@@ -809,7 +787,6 @@ private fun BoxScope.MapOverlays(
     onEnterSimulation: (QuestionCategory) -> Unit = {},
     navigation: MapNavigation = MapNavigation(onOpenChatClick = {}),
     onTransitLineTapped: (String) -> Unit = {},
-    onLineAlertsTapped: (String) -> Unit = {},
     timetableState: TimetableUiState = TimetableUiState(),
     onTimetableRetry: () -> Unit = {},
     onTimetableClose: () -> Unit = {},
@@ -907,8 +884,6 @@ private fun BoxScope.MapOverlays(
     if (timetableState.isVisible) {
         TimetableSheet(
             state = timetableState,
-            alerts = uiState.trafficAlerts.alerts,
-            onLineAlertsTapped = onLineAlertsTapped,
             onRetry = onTimetableRetry,
             onClose = onTimetableClose,
             onToggleFullDay = onTimetableToggleFullDay,
@@ -1040,7 +1015,6 @@ private fun MapFabColumn(
     navigation: MapNavigation,
     onEndRoundClick: () -> Unit,
     onEnterDrawing: () -> Unit = {},
-    onOpenTrafficAlerts: () -> Unit = {},
     fabActions: MapFabActions = MapFabActions(),
 ) {
     val showingDeletePrompt = uiState.side == Side.Seeker && uiState.selectedManualConstraintUuid != null
@@ -1067,9 +1041,6 @@ private fun MapFabColumn(
         }
         if (styles.size > 1) {
             MapStyleSwitcher(styles = styles, onStyleSelected = fabActions.onStyleSelected)
-        }
-        if (uiState.trafficAlerts.alerts.isNotEmpty()) {
-            TrafficAlertFab(count = uiState.trafficAlerts.unseenCount, onClick = onOpenTrafficAlerts)
         }
         FloatingActionButton(onClick = fabActions.onRecenter) {
             Icon(Icons.Filled.MyLocation, contentDescription = stringResource(R.string.map_recenter_button))

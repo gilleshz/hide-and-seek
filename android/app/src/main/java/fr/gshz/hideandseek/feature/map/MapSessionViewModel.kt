@@ -4,7 +4,6 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import fr.gshz.hideandseek.core.data.SettingsStore
 import fr.gshz.hideandseek.core.model.ErrorType
 import fr.gshz.hideandseek.core.model.PlayerSession
 import fr.gshz.hideandseek.core.notification.ChatVisibilityTracker
@@ -25,7 +24,6 @@ import fr.gshz.hideandseek.domain.model.TransitLine
 import fr.gshz.hideandseek.domain.repository.LocationRepository
 import fr.gshz.hideandseek.domain.repository.RoundRepository
 import fr.gshz.hideandseek.domain.repository.TimerEvent
-import fr.gshz.hideandseek.domain.repository.TrafficAlertsRepository
 import java.io.IOException
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
@@ -62,12 +60,10 @@ import retrofit2.HttpException
 class MapSessionViewModel @Suppress("LongParameterList") @Inject constructor(
     private val locationRepository: LocationRepository,
     private val roundRepository: RoundRepository,
-    private val trafficAlertsRepository: TrafficAlertsRepository,
     private val sessionEvents: MapSessionEvents,
     private val gameInfoSource: MapGameInfoSource,
     private val roundRefreshFlow: RoundRefreshFlow,
     private val chatVisibilityTracker: ChatVisibilityTracker,
-    private val settingsStore: SettingsStore,
 ) : ViewModel() {
 
     private val gameUuid: String = sessionEvents.gameUuid
@@ -168,40 +164,8 @@ class MapSessionViewModel @Suppress("LongParameterList") @Inject constructor(
 
     private data class ChromePart(
         val style: MapStyle,
-        val focusedRef: String?,
-        val alerts: TrafficAlertsState,
+        val focusedRef: String?
     )
-
-    /**
-     * The map polls the alerts with the departure board's cadence while the screen collects the
-     * state. A failed poll emits nothing, so the last good list stays on screen.
-     */
-    private val polledTrafficAlerts: StateFlow<TrafficAlertsState> = flow {
-        while (currentCoroutineContext().isActive) {
-            try {
-                val result = trafficAlertsRepository.getTrafficAlerts(gameUuid)
-                settingsStore.pruneTrafficAlertKeys(gameUuid, result.alerts.map { it.id })
-                emit(TrafficAlertsState(alerts = result.alerts, serverNow = result.serverNow))
-            } catch (e: IOException) {
-                Log.w(TAG, "Failed to poll traffic alerts", e)
-            } catch (e: HttpException) {
-                sessionEvents.handleSessionExpiry(e)
-                Log.w(TAG, "Failed to poll traffic alerts", e)
-            }
-            delay(TRAFFIC_ALERTS_POLL_INTERVAL_MS)
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), TrafficAlertsState())
-
-    /**
-     * The badge counts only alerts the player has not opened yet, so re-joining the map does not
-     * re-announce a stale disruption; the sheet still lists every active alert.
-     */
-    private val trafficAlerts: StateFlow<TrafficAlertsState> = combine(
-        polledTrafficAlerts,
-        settingsStore.seenTrafficAlertKeys,
-    ) { polled, seenKeys ->
-        polled.copy(unseenCount = polled.alerts.count { alert -> "$gameUuid:${alert.id}" !in seenKeys })
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), TrafficAlertsState())
 
     val uiState: StateFlow<MapSessionUiState> = combine(
         combine(gameInfo, roster, selfPlayerUuid, locations, selfGps) { info, roster, self, locs, gps ->
@@ -210,8 +174,8 @@ class MapSessionViewModel @Suppress("LongParameterList") @Inject constructor(
         combine(round, ticker, roundInteraction) { round, nowMillis, interaction ->
             RoundPart(round, nowMillis, interaction)
         },
-        combine(selectedMapStyle, focusedTransitRef, trafficAlerts) { style, ref, alerts ->
-            ChromePart(style, ref, alerts)
+        combine(selectedMapStyle, focusedTransitRef) { style, ref ->
+            ChromePart(style, ref)
         },
         chatVisibilityTracker.hasUnread,
     ) { players, roundPart, chrome, hasUnreadChat ->
@@ -237,7 +201,6 @@ class MapSessionViewModel @Suppress("LongParameterList") @Inject constructor(
             boundaryGeoJson = info.boundaryGeoJson,
             transitOverlayGeoJson = info.transitOverlayGeoJson,
             focusedTransitRef = chrome.focusedRef,
-            trafficAlerts = chrome.alerts,
             stadiaApiKey = info.stadiaApiKey,
             thunderforestApiKey = info.thunderforestApiKey,
             maptilerApiKey = info.maptilerApiKey,
@@ -270,12 +233,6 @@ class MapSessionViewModel @Suppress("LongParameterList") @Inject constructor(
         observeSessionChanges()
         observeTimerEvents()
         observeMapStyle()
-    }
-
-    fun markTrafficAlertsSeen() {
-        viewModelScope.launch {
-            settingsStore.markTrafficAlertsSeen(gameUuid, trafficAlerts.value.alerts.map { it.id })
-        }
     }
 
     private fun loadGameInfo(refresh: Boolean = false) {
@@ -559,7 +516,6 @@ class MapSessionViewModel @Suppress("LongParameterList") @Inject constructor(
         const val STOP_TIMEOUT_MS = 5_000L
         const val POLL_INTERVAL_MS = 60_000L
         const val TICK_INTERVAL_MS = 1_000L
-        const val TRAFFIC_ALERTS_POLL_INTERVAL_MS = 30_000L
     }
 }
 
@@ -576,7 +532,6 @@ data class MapSessionUiState(
     val boundaryGeoJson: String? = null,
     val transitOverlayGeoJson: String? = null,
     val focusedTransitRef: String? = null,
-    val trafficAlerts: TrafficAlertsState = TrafficAlertsState(),
     val stadiaApiKey: String? = null,
     val thunderforestApiKey: String? = null,
     val maptilerApiKey: String? = null,

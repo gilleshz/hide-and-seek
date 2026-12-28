@@ -244,7 +244,7 @@ final class TransitCatalogServiceTest extends TestCase
     }
 
     #[Test]
-    public function itCollectsServiceAlertsRowsAsRealtimeAlertsUrl(): void
+    public function itTakesOnlyTheTripUpdatesRowAsRealtimeUrl(): void
     {
         [$header] = explode("\n", $this->fixture(), 2);
         $static = $this->csvRow([
@@ -298,7 +298,6 @@ final class TransitCatalogServiceTest extends TestCase
 
         self::assertSame(['feed-1'], self::ids($results));
         self::assertSame('https://rt.example.com/tu.pb', $results[0]->realtimeUrl);
-        self::assertSame('https://rt.example.com/sa.pb', $results[0]->realtimeAlertsUrl);
         self::assertTrue($results[0]->live);
     }
 
@@ -349,7 +348,6 @@ final class TransitCatalogServiceTest extends TestCase
 
         self::assertSame(['lemet-blank'], self::ids($results));
         self::assertSame($proxy . 'trip-updates?token=abc123', $results[0]->realtimeUrl);
-        self::assertSame($proxy . 'service-alert?token=abc123', $results[0]->realtimeAlertsUrl);
         self::assertTrue($results[0]->live);
     }
 
@@ -387,7 +385,6 @@ final class TransitCatalogServiceTest extends TestCase
 
         self::assertSame(['vp-blank'], self::ids($results));
         self::assertNull($results[0]->realtimeUrl);
-        self::assertNull($results[0]->realtimeAlertsUrl);
         self::assertFalse($results[0]->live);
     }
 

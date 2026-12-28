@@ -102,10 +102,6 @@ final readonly class SiriProfileRegistry
 
         [$authHeaders, $available] = $this->auth($key, $raw['auth'] ?? null);
 
-        $alertsEndpoint = $this->nullableText($raw['alerts_endpoint'] ?? null);
-        if ($alertsEndpoint !== null && !str_starts_with($alertsEndpoint, 'https://')) {
-            throw new \InvalidArgumentException("SIRI profile '{$key}' needs an HTTPS alerts endpoint.");
-        }
 
         return new SiriProfile(
             key: $key,
@@ -120,7 +116,6 @@ final readonly class SiriProfileRegistry
             aliases: $this->stringList($raw['aliases'] ?? null),
             cities: $this->stringList($raw['cities'] ?? null),
             cityOptional: ($raw['city_optional'] ?? false) === true,
-            alertsEndpoint: $alertsEndpoint,
             areaRefTemplate: $this->nullableText($raw['area_ref'] ?? null),
             stationStopPattern: $this->nullableText($raw['station_stop'] ?? null),
             modeStopPattern: $this->nullableText($raw['mode_stop'] ?? null),
