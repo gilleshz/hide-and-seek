@@ -15,9 +15,15 @@ use App\Entity\GtfsSource;
 use App\Enum\FeatureType;
 use App\Enum\RoundStatus;
 use App\Repository\RoundRepository;
+use App\Service\OutboundHttpFetcher;
+use App\Service\OutboundUrlGuard;
+use App\Service\WeatherService;
 use Doctrine\ORM\EntityManagerInterface;
 use LongitudeOne\Spatial\PHP\Types\Geography\Point;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\NullLogger;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 final class AskedQuestionApiTest extends ApiTestCase
 {
@@ -579,6 +585,276 @@ final class AskedQuestionApiTest extends ApiTestCase
         $answerMessage = $this->questionMessage($client, $gameUuid, 'answer', $questionUuid);
         self::assertSame($hiderUuid, $answerMessage['senderUuid']);
         self::assertSame('Closer to sea level', $answerMessage['body']);
+    }
+
+    #[Test]
+    public function anExpertRepeatGameSpendsAnOptionUntilItsCategoryIsDoneButNotOnAVeto(): void
+    {
+        $client = static::createClient();
+
+        $game = $client->request('POST', '/api/games', self::AUTH + [
+            'json' => [
+                'name' => 'Berlin', 'size' => 'S', 'edition' => 'metric',
+                'customRules' => ['expert_distances', 'expert_repeat'],
+            ],
+        ])->toArray();
+        self::assertIsString($game['roundUuid']);
+        $roundUuid = $game['roundUuid'];
+        self::assertIsString($game['uuid']);
+        $gameUuid = $game['uuid'];
+        [, $seekerToken] = $this->joinAndPickSide($client, $gameUuid, $roundUuid, 'Bob', 'seeker');
+        [, $hiderToken] = $this->joinAndPickSide($client, $gameUuid, $roundUuid, 'Alice', 'hider');
+        $this->startSeeking($roundUuid);
+        $client->request('POST', "/api/rounds/{$roundUuid}/location", $this->headersWithToken($hiderToken) + [
+            'json' => ['lat' => 52.52, 'lng' => 13.405],
+        ]);
+        $ask = fn(float $meters) => $client->request(
+            'POST',
+            "/api/rounds/{$roundUuid}/questions",
+            $this->headersWithToken($seekerToken) + ['json' => [
+                'category' => 'thermometer', 'distanceMeters' => $meters, 'startLat' => 52.52, 'startLng' => 13.405,
+            ]],
+        );
+        $spend = function (float $meters) use ($client, $ask, $seekerToken, $hiderToken): void {
+            $uuid = $ask($meters)->toArray()['uuid'];
+            self::assertIsString($uuid);
+            $client->request('POST', "/api/questions/{$uuid}/complete", $this->headersWithToken($seekerToken) + [
+                'json' => ['endLat' => 52.62, 'endLng' => 13.405],
+            ]);
+            $client->request('POST', "/api/questions/{$uuid}/reveal", $this->headersWithToken($hiderToken));
+            self::assertResponseIsSuccessful();
+        };
+        $used = function () use ($client, $gameUuid): array {
+            $catalog = $client->request('GET', "/api/games/{$gameUuid}/question-catalog", self::AUTH)->toArray();
+            self::assertIsArray($catalog['member']);
+            $byKey = array_column($catalog['member'], 'options', 'key');
+            self::assertIsArray($byKey['thermometer']);
+
+            self::assertIsArray($byKey['photos']);
+            self::assertContains('tree', array_column($byKey['photos'], 'photoTarget'));
+
+            return array_column($byKey['thermometer'], 'used', 'label');
+        };
+
+        $spend(3000.0);
+        self::assertSame(['3 km' => true, '10 km' => false], $used());
+
+        $ask(3000.0);
+        self::assertResponseStatusCodeSame(400);
+        self::assertStringContainsString(
+            'asked_question.already_used',
+            (string) $client->getResponse()?->getContent(false),
+        );
+
+        $spend(10000.0);
+        self::assertSame(['3 km' => false, '10 km' => false], $used());
+
+        $repeated = $ask(3000.0)->toArray();
+        self::assertSame(1, $repeated['repeatCount']);
+    }
+
+    #[Test]
+    public function anImperialDistanceSentInWholeMetresIsAccepted(): void
+    {
+        $client = static::createClient();
+
+        $game = $client->request('POST', '/api/games', self::AUTH + [
+            'json' => ['name' => 'Boston', 'size' => 'S', 'edition' => 'imperial'],
+        ])->toArray();
+        self::assertIsString($game['roundUuid']);
+        self::assertIsString($game['uuid']);
+        [, $seekerToken] = $this->joinAndPickSide($client, $game['uuid'], $game['roundUuid'], 'Bob', 'seeker');
+        $this->startSeeking($game['roundUuid']);
+
+        $client->request(
+            'POST',
+            "/api/rounds/{$game['roundUuid']}/questions",
+            $this->headersWithToken($seekerToken) + ['json' => [
+                'category' => 'radar', 'radiusMeters' => 402, 'seekerLat' => 42.36, 'seekerLng' => -71.06,
+            ]],
+        );
+
+        self::assertResponseIsSuccessful();
+    }
+
+    #[Test]
+    public function aRandomLocationPhotoHandsOutARelativeTargetThatCanBeGivenUp(): void
+    {
+        $client = static::createClient();
+
+        $game = $client->request('POST', '/api/games', self::AUTH + [
+            'json' => [
+                'name' => 'Berlin', 'size' => 'S', 'edition' => 'metric',
+                'customRules' => ['expert_photos', 'random_photo'],
+            ],
+        ])->toArray();
+        self::assertIsString($game['roundUuid']);
+        $roundUuid = $game['roundUuid'];
+        self::assertIsString($game['uuid']);
+        $gameUuid = $game['uuid'];
+        [, $seekerToken] = $this->joinAndPickSide($client, $gameUuid, $roundUuid, 'Bob', 'seeker');
+        [, $hiderToken] = $this->joinAndPickSide($client, $gameUuid, $roundUuid, 'Alice', 'hider');
+        $this->startSeeking($roundUuid);
+        $ask = fn(string $target) => $client->request(
+            'POST',
+            "/api/rounds/{$roundUuid}/questions",
+            $this->headersWithToken($seekerToken) + ['json' => ['category' => 'photos', 'photoTarget' => $target]],
+        );
+
+        $ask('tree');
+        self::assertResponseStatusCodeSame(400);
+
+        $asked = $ask('random_location')->toArray();
+        self::assertIsArray($asked['randomTarget']);
+        self::assertSame(['bearing', 'distanceMeters', 'facing'], self::sortedKeys($asked['randomTarget']));
+        self::assertNull($asked['seekerLat']);
+        self::assertIsString($asked['uuid']);
+
+        $client->request(
+            'POST',
+            "/api/questions/{$asked['uuid']}/cannot-answer",
+            $this->headersWithToken($hiderToken),
+        );
+        self::assertResponseIsSuccessful();
+    }
+
+    #[Test]
+    public function latitudeAndLongitudeMatchingCompareDegreeBandsAndNarrowTheMap(): void
+    {
+        $client = static::createClient();
+
+        $game = $client->request('POST', '/api/games', self::AUTH + [
+            'json' => ['name' => 'Berlin', 'size' => 'S', 'edition' => 'metric', 'customRules' => ['expert_matching']],
+        ])->toArray();
+        self::assertIsString($game['roundUuid']);
+        $roundUuid = $game['roundUuid'];
+        self::assertIsString($game['uuid']);
+        $gameUuid = $game['uuid'];
+        [, $seekerToken] = $this->joinAndPickSide($client, $gameUuid, $roundUuid, 'Bob', 'seeker');
+        [, $hiderToken] = $this->joinAndPickSide($client, $gameUuid, $roundUuid, 'Alice', 'hider');
+        $this->startSeeking($roundUuid);
+        $client->request('POST', "/api/rounds/{$roundUuid}/location", $this->headersWithToken($hiderToken) + [
+            'json' => ['lat' => 52.55, 'lng' => 13.52],
+        ]);
+
+        $catalog = $client->request('GET', "/api/games/{$gameUuid}/question-catalog", self::AUTH)->toArray();
+        self::assertIsArray($catalog['member']);
+        $byKey = array_column($catalog['member'], 'options', 'key');
+        self::assertIsArray($byKey['matching']);
+        self::assertContains('latitude', array_column($byKey['matching'], 'coordinate'));
+        self::assertContains('major_city', array_column($byKey['matching'], 'featureType'));
+
+        foreach (['latitude' => true, 'longitude' => false] as $coordinate => $same) {
+            $asked = $client->request(
+                'POST',
+                "/api/rounds/{$roundUuid}/questions",
+                $this->headersWithToken($seekerToken) + ['json' => [
+                    'category' => 'matching', 'coordinate' => $coordinate, 'seekerLat' => 52.52, 'seekerLng' => 13.405,
+                ]],
+            )->toArray();
+            self::assertSame($coordinate, $asked['coordinate']);
+            self::assertIsString($asked['uuid']);
+            $revealed = $client->request(
+                'POST',
+                "/api/questions/{$asked['uuid']}/reveal",
+                $this->headersWithToken($hiderToken),
+            )->toArray();
+            self::assertSame($same, $revealed['matchingAnswer']);
+        }
+
+        $ask = $this->questionMessage($client, $gameUuid, 'question', (string) $asked['uuid']);
+        self::assertSame('question.matching.ask_longitude_east', $ask['bodyKey']);
+        self::assertSame(['value' => '13.4°'], $ask['bodyArgs']);
+
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        self::assertInstanceOf(EntityManagerInterface::class, $em);
+        // Both constraints keep the hider: same latitude band, different longitude band.
+        self::assertSame(2, $em->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM possible_area_constraints c JOIN rounds r ON r.id = c.round_id
+             WHERE r.uuid = :round AND ST_Intersects(c.geometry::geography, ST_GeogFromText(\'POINT(13.52 52.55)\'))',
+            ['round' => $roundUuid],
+        ));
+    }
+
+    #[Test]
+    public function aWeatherQuestionComparesBothSidesWithoutEverShowingTheHidersReading(): void
+    {
+        $client = static::createClient();
+        $client->disableReboot();
+        // Temperature rises by one degree per grid row, south to north.
+        $locations = array_map(
+            static fn(int $i): array => ['current' => ['temperature_2m' => 10 + intdiv($i, 10)]],
+            range(0, 99),
+        );
+        self::getContainer()->set(WeatherService::class, new WeatherService(
+            new OutboundHttpFetcher(
+                new MockHttpClient(new MockResponse((string) json_encode($locations))),
+                new OutboundUrlGuard(),
+                new NullLogger(),
+            ),
+            new NullLogger(),
+        ));
+
+        $game = $client->request('POST', '/api/games', self::AUTH + [
+            'json' => [
+                'name' => 'Berlin', 'size' => 'S', 'edition' => 'metric',
+                'customRules' => ['weather_questions'],
+            ],
+        ])->toArray();
+        self::assertIsString($game['roundUuid']);
+        $roundUuid = $game['roundUuid'];
+        self::assertIsString($game['uuid']);
+        $gameUuid = $game['uuid'];
+        [, $seekerToken] = $this->joinAndPickSide($client, $gameUuid, $roundUuid, 'Bob', 'seeker');
+        [, $hiderToken] = $this->joinAndPickSide($client, $gameUuid, $roundUuid, 'Alice', 'hider');
+        $this->startSeeking($roundUuid);
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        self::assertInstanceOf(EntityManagerInterface::class, $em);
+        $entity = $em->getRepository(Game::class)->findOneBy(['uuid' => $gameUuid]);
+        self::assertInstanceOf(Game::class, $entity);
+        $entity->setBoundary(52.0, 13.0, 52.9, 13.9);
+        $em->flush();
+
+        $asked = $client->request(
+            'POST',
+            "/api/rounds/{$roundUuid}/questions",
+            $this->headersWithToken($seekerToken) + ['json' => [
+                'category' => 'weather', 'weatherMetric' => 'temperature', 'seekerLat' => 52.2, 'seekerLng' => 13.4,
+            ]],
+        )->toArray();
+        self::assertSame(12, $asked['weatherSeekerValue']);
+        self::assertNull($asked['weatherAnswer']);
+        self::assertIsString($asked['uuid']);
+        $ask = $this->questionMessage($client, $gameUuid, 'question', $asked['uuid']);
+        self::assertSame('question.weather.ask.temperature', $ask['bodyKey']);
+
+        $client->request('POST', "/api/rounds/{$roundUuid}/location", $this->headersWithToken($hiderToken) + [
+            'json' => ['lat' => 52.7, 'lng' => 13.4],
+        ]);
+        $revealed = $client->request(
+            'POST',
+            "/api/questions/{$asked['uuid']}/reveal",
+            $this->headersWithToken($hiderToken) + ['json' => new \stdClass()],
+        )->toArray();
+
+        self::assertSame('higher', $revealed['weatherAnswer']);
+        self::assertSame(12, $revealed['weatherSeekerValue']);
+        self::assertNotContains(17, $revealed);
+        $answer = $this->questionMessage($client, $gameUuid, 'answer', $asked['uuid']);
+        self::assertSame('question.answer.weather_higher', $answer['bodyKey']);
+    }
+
+    /**
+     * @param array<mixed> $values
+     *
+     * @return list<array-key>
+     */
+    private static function sortedKeys(array $values): array
+    {
+        $keys = array_keys($values);
+        sort($keys);
+
+        return $keys;
     }
 
     /**

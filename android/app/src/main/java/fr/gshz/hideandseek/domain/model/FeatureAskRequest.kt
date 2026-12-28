@@ -14,4 +14,5 @@ data class FeatureAskRequest(
     val stationNameLength: Boolean = false,
     val seaLevel: Boolean = false,
     val seekerAltitude: Double? = null,
+    val coordinate: MatchingCoordinate? = null,
 )

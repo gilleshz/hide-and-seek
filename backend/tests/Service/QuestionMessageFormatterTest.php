@@ -10,6 +10,7 @@ use App\Entity\Feature;
 use App\Entity\Game;
 use App\Entity\Player;
 use App\Entity\Round;
+use App\Enum\CustomRule;
 use App\Enum\Edition;
 use App\Enum\FeatureType;
 use App\Enum\GameSize;
@@ -315,6 +316,19 @@ final class QuestionMessageFormatterTest extends TestCase
         $question->setPhotoTarget($target);
 
         self::assertEquals($expected, $this->formatter()->askBody($question));
+    }
+
+    #[Test]
+    public function theExpertPhotoListUsesItsOwnInstructionsForSharedTargets(): void
+    {
+        $question = self::question(QuestionCategory::Photos, Edition::Metric);
+        $question->getRound()->getGame()->setCustomRules([CustomRule::ExpertPhotos]);
+        $question->setPhotoTarget(PhotoTarget::WidestStreet);
+
+        $payload = $this->formatter()->askBody($question);
+
+        self::assertSame('question.photos.ask.widest_street_expert', $payload->bodyKey);
+        self::assertStringContainsString('widest lens', $payload->body);
     }
 
     #[Test]

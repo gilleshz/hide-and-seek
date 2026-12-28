@@ -17,5 +17,5 @@ data class GameSummary(
     val defaultHidingPeriodMinutes: Int? = null,
     val selectedTransitLines: List<TransitLine> = emptyList(),
     val hasGtfsLines: Boolean = false,
-    val rulesVariant: RulesVariant = RulesVariant.Official,
+    val customRules: Set<CustomRule> = emptySet(),
 )

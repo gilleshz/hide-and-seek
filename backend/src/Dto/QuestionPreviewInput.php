@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Dto;
 
+use App\Enum\MatchingCoordinate;
 use App\Serializer\Group;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -48,6 +49,9 @@ final class QuestionPreviewInput
 
     #[Groups([Group::QUESTION_PREVIEW_WRITE])]
     public ?int $withinMeters = null;
+
+    #[Groups([Group::QUESTION_PREVIEW_WRITE])]
+    public ?MatchingCoordinate $coordinate = null;
 
     #[Assert\NotBlank]
     #[Assert\Choice(choices: [

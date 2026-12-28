@@ -7,8 +7,11 @@ namespace App\Service;
 use App\Dto\MessagePayload;
 use App\Entity\AskedQuestion;
 use App\Entity\Feature;
+use App\Enum\CustomRule;
 use App\Enum\Edition;
 use App\Enum\FeatureType;
+use App\Enum\GameSize;
+use App\Enum\MatchingCoordinate;
 use App\Enum\MeasuringResult;
 use App\Enum\PhotoTarget;
 use App\Enum\QuestionCategory;
@@ -32,6 +35,7 @@ final readonly class QuestionMessageFormatter
             QuestionCategory::Measuring => $this->measuringAskBody($question),
             QuestionCategory::Tentacles => $this->tentaclesAskBody($question),
             QuestionCategory::Photos => $this->photosAskBody($question),
+            QuestionCategory::Weather => $this->weatherAskBody($question),
             QuestionCategory::Thermometer => throw new \LogicException(
                 'Thermometer questions use thermometerStartBody and thermometerCompleteBody.',
             ),
@@ -97,6 +101,7 @@ final readonly class QuestionMessageFormatter
                 ? $this->seaLevelAnswerBody($question)
                 : $this->enumAnswer($question->getMeasuringAnswer()?->value),
             QuestionCategory::Tentacles => $this->tentaclesAnswerBody($question),
+            QuestionCategory::Weather => $this->weatherAnswerBody($question),
             QuestionCategory::Photos => new MessagePayload(
                 bodyKey: 'question.answer.photo_not_answered',
                 body: 'No answer was given.',
@@ -134,10 +139,39 @@ final readonly class QuestionMessageFormatter
     private function matchingAsk(AskedQuestion $question): MessagePayload
     {
         return match (true) {
+            $question->getCoordinate() !== null => $this->coordinateAskBody($question),
             $question->getTransitLineUuid() !== null => $this->transitLineAskBody($question),
             $question->isStationNameLength() => $this->stationNameLengthAskBody($question),
             default => $this->matchingAskBody($question),
         };
+    }
+
+    private function coordinateAskBody(AskedQuestion $question): MessagePayload
+    {
+        $coordinate = $question->getCoordinate() ?? throw new \LogicException('Missing coordinate.');
+        $point = $this->seekerPoint($question);
+        $size = $question->getRound()->getGame()->getSize();
+        [$low, $high] = MatchingCoordinate::band(
+            $coordinate->of($point->getLatitude(), $point->getLongitude()),
+            $size,
+        );
+        // Shown as a map reads it: the figure nearer zero plus the hemisphere.
+        $value = number_format($low < 0 ? -$high : $low, $size === GameSize::Large ? 0 : 1) . '°';
+        $hemisphere = match ($coordinate) {
+            MatchingCoordinate::Latitude => $low < 0 ? 'south' : 'north',
+            MatchingCoordinate::Longitude => $low < 0 ? 'west' : 'east',
+        };
+
+        return new MessagePayload(
+            bodyKey: 'question.matching.ask_' . $coordinate->value . '_' . $hemisphere,
+            bodyArgs: ['value' => $value],
+            body: sprintf(
+                'My degree of %s is %s %s. Is yours the same?',
+                $coordinate->value,
+                $value,
+                ucfirst($hemisphere),
+            ),
+        );
     }
 
     private function stationNameLengthAskBody(AskedQuestion $question): MessagePayload
@@ -302,18 +336,65 @@ final readonly class QuestionMessageFormatter
         }
 
         $edition = $this->edition($question);
-        $targetLabel = $target->label($edition);
+        $expert = $question->getRound()->getGame()->hasCustomRule(CustomRule::ExpertPhotos);
+        $requirement = $target->requirement($expert || $target === PhotoTarget::RandomLocation);
+
+        $random = $question->getRandomTarget();
+        if ($random !== null) {
+            $distance = $this->formatDistance($random['distanceMeters'], $edition);
+
+            return new MessagePayload(
+                bodyKey: 'question.photos.ask.' . $target->value,
+                bodyArgs: ['distance' => $distance, 'bearing' => $random['bearing'], 'facing' => $random['facing']],
+                body: sprintf(
+                    'Send me a photo from %s %s of your zone centre, facing %s. %s',
+                    $distance,
+                    $random['bearing'],
+                    $random['facing'],
+                    $requirement,
+                ),
+            );
+        }
+
         $bodyKey = $target === PhotoTarget::StreetsTraced
             ? 'question.photos.ask.streets_traced_' . $edition->value
             : 'question.photos.ask.' . $target->value;
+        if ($expert && $target->hasExpertVariant()) {
+            $bodyKey .= '_expert';
+        }
 
-        $ask = sprintf('Send me a photo of %s.', $targetLabel);
-        $requirement = $target->requirement();
+        $ask = sprintf('Send me a photo of %s.', $target->label($edition, $expert));
 
         return new MessagePayload(
             bodyKey: $bodyKey,
             body: $requirement === null ? $ask : $ask . ' ' . $requirement,
         );
+    }
+
+    private function weatherAskBody(AskedQuestion $question): MessagePayload
+    {
+        $metric = $question->getWeatherMetric();
+        $value = $question->getWeatherSeekerValue();
+        if ($metric === null || $value === null) {
+            throw new \LogicException('Weather question is missing its metric or reading.');
+        }
+
+        $formatted = $metric->format($value, $this->edition($question));
+
+        return new MessagePayload(
+            bodyKey: 'question.weather.ask.' . $metric->value,
+            bodyArgs: ['value' => $formatted],
+            body: sprintf('My %s is %s. Is yours higher or lower?', $metric->label(), $formatted),
+        );
+    }
+
+    private function weatherAnswerBody(AskedQuestion $question): MessagePayload
+    {
+        $answer = $question->getWeatherAnswer();
+
+        return $answer === null
+            ? new MessagePayload(bodyKey: 'question.answer.no_answer', body: 'No answer available')
+            : new MessagePayload(bodyKey: 'question.answer.weather_' . $answer->value, body: ucfirst($answer->value));
     }
 
     private function nearestSeekerFeature(AskedQuestion $question): ?Feature

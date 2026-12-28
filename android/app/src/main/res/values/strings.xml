@@ -43,8 +43,18 @@
     <string name="custom_rule_smaller_thermometer">Smaller thermometer</string>
     <string name="custom_rule_smaller_thermometer_hint_metric">Small games use 2 km instead of 5 km.</string>
     <string name="custom_rule_smaller_thermometer_hint_imperial">Small games use 1 mi instead of 3 mi.</string>
-    <string name="custom_rule_smaller_thermometer_summary_metric">Smaller thermometer: 2 km instead of 5 km</string>
-    <string name="custom_rule_smaller_thermometer_summary_imperial">Smaller thermometer: 1 mi instead of 3 mi</string>
+    <string name="custom_rule_expert_mode">Expert mode</string>
+    <string name="custom_rule_expert_mode_hint">Ticks all the Expert rules below.</string>
+    <string name="custom_rule_expert_distances">Expert distances</string>
+    <string name="custom_rule_expert_distances_hint">Different radar and thermometer distances for each game size. No custom radar.</string>
+    <string name="custom_rule_expert_categories">No measuring or tentacles</string>
+    <string name="custom_rule_expert_categories_hint">Both question categories are removed.</string>
+    <string name="custom_rule_expert_no_reward">Double reward on “no”</string>
+    <string name="custom_rule_expert_no_reward_hint">A “no” on matching or radar, or “colder” on the thermometer, doubles the cards drawn and kept.</string>
+    <string name="custom_rule_expert_repeat">No early repeats</string>
+    <string name="custom_rule_expert_repeat_hint">A question can only be asked again once every question of its category has been asked.</string>
+    <string name="sim_used_options_hint">Greyed out questions have been asked. They come back once the whole category has been asked.</string>
+    <string name="error_question_already_used">This question comes back once every question of its category has been asked.</string>
     <string name="section_expand">Expand</string>
     <string name="section_collapse">Collapse</string>
     <string name="create_game_button">Create</string>
@@ -279,6 +289,13 @@
     <string name="question_thermo_2km">2 km</string>
     <string name="question_thermo_5km">5 km</string>
     <string name="question_thermo_15km">15 km</string>
+    <string name="question_thermo_3km">3 km</string>
+    <string name="question_thermo_10km">10 km</string>
+    <string name="question_thermo_40km">40 km</string>
+    <string name="question_thermo_80km">80 km</string>
+    <string name="question_thermo_2mi">2 mi</string>
+    <string name="question_thermo_5mi">5 mi</string>
+    <string name="question_thermo_25mi">25 mi</string>
     <string name="question_thermo_75km">75 km</string>
     <string name="question_thermo_half_mi">½ mi</string>
     <string name="question_thermo_1mi">1 mi</string>
@@ -884,4 +901,90 @@
     <string name="lobby_precise_location_settings">Open settings</string>
     <string name="lobby_location_off">Location sharing is off. Other players cannot see you.</string>
     <string name="lobby_location_enable">Enable</string>
+    <string name="photo_target_nearest_street">Nearest street</string>
+    <string name="photo_target_selfie_above">Selfie from above</string>
+    <string name="photo_target_selfie_front">Selfie from the front</string>
+    <string name="photo_target_selfie_below">Selfie from below</string>
+    <string name="photo_target_three_trees">Three trees</string>
+    <string name="photo_target_roundabout">Roundabout</string>
+    <string name="photo_target_coastline">Coastline</string>
+    <string name="photo_target_inland_water">Largest inland water</string>
+    <string name="photo_target_three_buildings">Three buildings</string>
+    <string name="photo_target_station_interior">Station interior</string>
+    <string name="photo_target_sports_field">Sports field</string>
+    <string name="photo_target_every_rail_stop">Every rail stop in your zone</string>
+    <string name="question_photos_ask_nearest_street">Send me a photo of your nearest street. Show both sides of the street.</string>
+    <string name="question_photos_ask_selfie_above">Send me a photo of yourself from above. Arm straight up, phone level with the ground, default lens.</string>
+    <string name="question_photos_ask_selfie_front">Send me a photo of yourself from the front. Arm straight out, phone upright, default lens.</string>
+    <string name="question_photos_ask_selfie_below">Send me a photo of yourself from below. Arm straight down, phone level, default lens. You fill at most a fifth of the frame.</string>
+    <string name="question_photos_ask_three_trees">Send me a photo of the three trees nearest to your station. Shoot each whole tree from a station entrance. Send extra photos in chat first.</string>
+    <string name="question_photos_ask_roundabout">Send me a photo of a roundabout. Stand on its edge, face the centre and use your widest lens.</string>
+    <string name="question_photos_ask_coastline">Send me a photo of a coastline. Show water meeting land, with the horizon if possible, at most 3x zoom.</string>
+    <string name="question_photos_ask_inland_water">Send me a photo of the largest inland body of water. Show both shores or the horizon, at most 3x zoom.</string>
+    <string name="question_photos_ask_three_buildings">Send me a photo of three buildings visible from your station. From a station entrance, show base, full width and up to four floors of each. Send extra photos in chat first.</string>
+    <string name="question_photos_ask_station_interior">Send me a photo of your station\'s interior. Fit as much of the largest indoor space as you can, widest lens.</string>
+    <string name="question_photos_ask_sports_field">Send me a photo of a sports field. Stand at its edge, face the centre, default lens.</string>
+    <string name="question_photos_ask_every_rail_stop">Send me a photo of every rail stop in your zone except your station. Show each entrance with part of its doorway. Send extra photos in chat first.</string>
+    <string name="question_photos_ask_widest_street_expert">Send me a photo of the widest street near you. Face across the street at eye level with your widest lens.</string>
+    <string name="question_photos_ask_tallest_structure_in_sightline_expert">Send me a photo of the tallest structure in your sightline. Fit its whole width, with its top in the upper third.</string>
+    <string name="question_photos_ask_building_visible_from_station_expert">Send me a photo of any building visible from your station. From a station entrance, show its base, full width and up to four floors.</string>
+    <string name="question_photos_ask_tallest_building_from_station_expert">Send me a photo of the tallest building over three storeys visible from your station. From a station entrance, show the roof and full width, with the top in the upper third.</string>
+    <string name="question_photos_ask_train_platform_expert">Send me a photo of a transit station platform. Hold the phone upright at eye level, at most 2x zoom.</string>
+    <string name="question_photos_ask_tallest_mountain_from_station_expert">Send me a photo of the tallest mountain visible from your station. From a station entrance, at most 3x zoom, with the top in the upper third.</string>
+    <string name="question_photos_ask_random_location">Send me a photo from a random spot: %1$s from your zone centre towards %2$s, facing %3$s.</string>
+    <string name="custom_rule_expert_photos">Expert photo questions</string>
+    <string name="custom_rule_expert_photos_hint">A different list of photo questions.</string>
+    <string name="custom_rule_random_photo">Random location photo</string>
+    <string name="custom_rule_random_photo_hint">Adds a photo taken from a random spot in the hiding zone.</string>
+    <string name="photo_target_station_platform">Transit station platform</string>
+    <string name="photo_target_random_location">Random location</string>
+    <string name="chat_random_target_hint">Open the map to find the spot.</string>
+    <string name="random_target_title">Photo spot</string>
+    <string name="random_target_distance">%1$s to go, towards %2$s</string>
+    <string name="random_target_arrived">You are at the spot.</string>
+    <string name="random_target_facing">Face %1$s for the photo.</string>
+    <string name="random_target_heading">You are facing %1$s.</string>
+    <string name="random_target_heading_ok">You are facing the right way.</string>
+    <string name="random_target_no_compass">No compass on this device.</string>
+    <string name="random_target_unreachable">If the spot is out of reach, use \"I cannot answer\" in the chat.</string>
+    <string name="random_target_arrow">Direction of the spot</string>
+    <string name="compass_n">north</string>
+    <string name="compass_ne">north-east</string>
+    <string name="compass_e">east</string>
+    <string name="compass_se">south-east</string>
+    <string name="compass_s">south</string>
+    <string name="compass_sw">south-west</string>
+    <string name="compass_w">west</string>
+    <string name="compass_nw">north-west</string>
+    <string name="question_category_weather">Weather</string>
+    <string name="custom_rule_weather">Weather questions</string>
+    <string name="custom_rule_weather_hint">Compare temperature, humidity, wind, air quality or chance of rain between seekers and hiders.</string>
+    <string name="weather_metric_temperature">Temperature</string>
+    <string name="weather_metric_humidity">Humidity</string>
+    <string name="weather_metric_wind">Wind speed</string>
+    <string name="weather_metric_air_quality">Air quality</string>
+    <string name="weather_metric_rain_chance">Chance of rain</string>
+    <string name="question_weather_ask_temperature">Our temperature is <xliff:g id="value">%1$s</xliff:g>. Is yours higher or lower?</string>
+    <string name="question_weather_ask_humidity">Our humidity is <xliff:g id="value">%1$s</xliff:g>. Is yours higher or lower?</string>
+    <string name="question_weather_ask_wind">Our wind speed is <xliff:g id="value">%1$s</xliff:g>. Is yours higher or lower?</string>
+    <string name="question_weather_ask_air_quality">Our air quality index is <xliff:g id="value">%1$s</xliff:g>. Is yours higher or lower?</string>
+    <string name="question_weather_ask_rain_chance">Our chance of rain is <xliff:g id="value">%1$s</xliff:g>. Is yours higher or lower?</string>
+    <string name="question_answer_weather_higher">Higher</string>
+    <string name="question_answer_weather_lower">Lower</string>
+    <string name="question_answer_weather_equal">Equal</string>
+    <string name="error_weather_unavailable">The weather service is unavailable. Try again in a moment.</string>
+    <string name="error_weather_missing_position">Your position is needed to ask a weather question.</string>
+    <string name="error_weather_metric_unavailable">This weather reading is not available.</string>
+    <string name="error_weather_not_randomizable">A weather question cannot be randomized.</string>
+    <string name="matching_coordinate_latitude">Degree of latitude</string>
+    <string name="matching_coordinate_longitude">Degree of longitude</string>
+    <string name="feature_type_major_city">Major city</string>
+    <string name="custom_rule_expert_matching">Expert matching questions</string>
+    <string name="custom_rule_expert_matching_hint">Adds same latitude, same longitude and nearest major city.</string>
+    <string name="question_matching_ask_latitude_north">My degree of latitude is <xliff:g id="value">%1$s</xliff:g> North. Is yours the same?</string>
+    <string name="question_matching_ask_latitude_south">My degree of latitude is <xliff:g id="value">%1$s</xliff:g> South. Is yours the same?</string>
+    <string name="question_matching_ask_longitude_east">My degree of longitude is <xliff:g id="value">%1$s</xliff:g> East. Is yours the same?</string>
+    <string name="question_matching_ask_longitude_west">My degree of longitude is <xliff:g id="value">%1$s</xliff:g> West. Is yours the same?</string>
+    <string name="question_matching_ask_no_name_major_city">Is your nearest major city the same as mine?</string>
+    <string name="question_matching_ask_with_name_major_city">My nearest major city is <xliff:g id="name">%1$s</xliff:g>. Is your nearest major city the same?</string>
 </resources>

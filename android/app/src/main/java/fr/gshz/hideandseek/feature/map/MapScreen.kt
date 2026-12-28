@@ -76,6 +76,7 @@ import coil3.request.SuccessResult
 import fr.gshz.hideandseek.R
 import fr.gshz.hideandseek.core.ui.ErrorText
 import fr.gshz.hideandseek.core.ui.formatDistance
+import fr.gshz.hideandseek.domain.model.MatchingCoordinate
 import fr.gshz.hideandseek.domain.model.ConstraintMode
 import fr.gshz.hideandseek.domain.model.Edition
 import fr.gshz.hideandseek.domain.model.ManualConstraint
@@ -330,14 +331,16 @@ private fun simulationActionsFor(
     onSelectStationNameLengthOption = {
         viewModel.updateSimulation(refreshGeometry = false) { it.selectStationNameLengthOption() }
     },
+    onSelectCoordinateOption = { coordinate ->
+        viewModel.updateSimulation(refreshGeometry = false) { it.selectCoordinateOption(coordinate) }
+    },
     onSelectSeaLevelOption = {
         viewModel.updateSimulation(refreshGeometry = false) { it.selectSeaLevelOption() }
     },
     onSetTransitLine = { line -> selectTransitLine(viewModel, line, onLineFocused) },
     onSetCategory = { category -> viewModel.setSimCategory(category, selectedTransitLines) },
-    onSetPhotoTarget = { photoTarget ->
-        viewModel.updateSimulation(refreshGeometry = false) { it.copy(photoTarget = photoTarget) }
-    },
+    onSetWeatherMetric = { viewModel.updateSimulation(false) { state -> state.copy(weatherMetric = it) } },
+    onSetPhotoTarget = { viewModel.updateSimulation(false) { state -> state.copy(photoTarget = it) } },
     onAsk = viewModel::askSheetQuestion,
     onDismiss = viewModel::exitSimulation,
     onTogglePreviewMode = {
@@ -357,6 +360,7 @@ internal fun SimulationState.selectFeatureType(featureType: String?) = copy(
     errorArgs = null,
     transitLineSelected = false,
     stationNameLengthSelected = false,
+    coordinate = null,
     seaLevelSelected = false,
     selectedTransitLine = null,
 )
@@ -370,6 +374,7 @@ internal fun SimulationState.withSeekerPin(latitude: Double, longitude: Double) 
 private fun SimulationState.selectTransitLineOption() = copy(
     transitLineSelected = true,
     stationNameLengthSelected = false,
+    coordinate = null,
     featureType = null,
     chosenFeatureId = null,
     candidateFeatures = emptyList(),
@@ -377,7 +382,18 @@ private fun SimulationState.selectTransitLineOption() = copy(
 
 private fun SimulationState.selectStationNameLengthOption() = copy(
     stationNameLengthSelected = true,
+    coordinate = null,
     featureType = null,
+    transitLineSelected = false,
+    selectedTransitLine = null,
+    chosenFeatureId = null,
+    candidateFeatures = emptyList(),
+)
+
+private fun SimulationState.selectCoordinateOption(coordinate: MatchingCoordinate) = copy(
+    coordinate = coordinate,
+    featureType = null,
+    stationNameLengthSelected = false,
     transitLineSelected = false,
     selectedTransitLine = null,
     chosenFeatureId = null,
@@ -576,6 +592,7 @@ internal fun MapContent(
                     onConstrainSearchArea = onConstrainSearchArea,
                 ),
             )
+            RandomTargetCard(uiState, Modifier.align(Alignment.TopCenter))
         }
     }
     trafficSheet?.let { request ->
@@ -651,7 +668,9 @@ private fun BoxScope.MapContentLayout(
         candidatePoiGeoJson = poiGeoJson(
             uiState.simulation?.candidateFeatures ?: uiState.poiBrowse?.features,
         ),
-        simulationPinGeoJson = simulationPinsGeoJson(uiState.simulation),
+        // A hider's photo spot borrows the preview pin layer, which a preview takes back while it has pins.
+        simulationPinGeoJson = simulationPinsGeoJson(uiState.simulation)
+            ?: randomTargetPin(uiState)?.let(::targetPinGeoJson),
         styleSource = styleSource,
         zoneOverlay = zoneOverlayState(uiState, actions, trapActions, simActions, isPreviewMode),
         seekerOverlay = seekerOverlay,
@@ -877,10 +896,11 @@ private fun BoxScope.MapOverlays(
             state = uiState.simulation,
             edition = uiState.edition,
             gameSize = uiState.gameSize,
-            rulesVariant = uiState.rulesVariant,
+            customRules = uiState.customRules,
             actions = simActions,
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
             askedQuestions = uiState.askedQuestions,
+            usedOptions = uiState.usedOptions,
         )
     }
     PoiBrowseOverlay(uiState.poiBrowse, overlayActions.browse)
@@ -2097,6 +2117,10 @@ private fun simulationPinsGeoJson(simulation: SimulationState?): String? {
     }
     return """{"type":"FeatureCollection","features":[$features]}"""
 }
+
+private fun targetPinGeoJson(pin: ZonePin): String =
+    """{"type":"Feature","geometry":{"type":"Point","coordinates":[${pin.longitude},${pin.latitude}]},""" +
+        """"properties":{}}"""
 
 private fun poiGeoJson(features: List<FeatureSummary>?): String? {
     val visible = features?.takeIf { it.isNotEmpty() } ?: return null

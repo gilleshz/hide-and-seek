@@ -46,13 +46,15 @@ import fr.gshz.hideandseek.core.ui.ErrorText
 import fr.gshz.hideandseek.core.ui.PresetChip
 import fr.gshz.hideandseek.core.ui.formatDistance
 import fr.gshz.hideandseek.core.ui.theme.Spacing
+import fr.gshz.hideandseek.domain.model.MatchingCoordinate
+import fr.gshz.hideandseek.domain.model.UsedOption
 import fr.gshz.hideandseek.domain.model.AskedQuestion
 import fr.gshz.hideandseek.domain.model.Edition
 import fr.gshz.hideandseek.domain.model.FeatureType
 import fr.gshz.hideandseek.domain.model.GameSize
 import fr.gshz.hideandseek.domain.model.PhotoTarget
 import fr.gshz.hideandseek.domain.model.QuestionCategory
-import fr.gshz.hideandseek.domain.model.RulesVariant
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.TransitLine
 import fr.gshz.hideandseek.domain.model.cardEconomy
 import fr.gshz.hideandseek.feature.question.CUSTOM_RADAR_SENTINEL
@@ -80,12 +82,17 @@ internal fun SimulationSheet(
     actions: SimulationActions,
     modifier: Modifier = Modifier,
     askedQuestions: List<AskedQuestion> = emptyList(),
-    rulesVariant: RulesVariant = RulesVariant.Official,
+    customRules: Set<CustomRule> = emptySet(),
+    usedOptions: List<UsedOption> = emptyList(),
 ) {
     val isPreview = state.mode == QuestionSheetMode.Preview
     val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * SHEET_MAX_HEIGHT_FRACTION).dp
     var showRepeatDialog by remember { mutableStateOf(false) }
-    val repeatCount = repeatCountFor(state, askedQuestions)
+    // Under expert_repeat a question that may be asked again carries no penalty, so no repeat warnings.
+    val history = if (CustomRule.ExpertRepeat in customRules) emptyList() else askedQuestions
+    // Simulating a used question stays possible; only asking it is blocked.
+    val used = if (isPreview) emptyList() else usedOptions
+    val repeatCount = repeatCountFor(state, history)
     RepeatConfirmDialog(showRepeatDialog, state.category, repeatCount, actions.onAsk) { showRepeatDialog = false }
     Surface(
         modifier = modifier.heightIn(max = maxSheetHeight),
@@ -106,15 +113,16 @@ internal fun SimulationSheet(
                 gameSize = gameSize,
                 actions = actions,
                 modifier = Modifier.weight(1f, fill = false),
-                askedQuestions = askedQuestions,
-                rulesVariant = rulesVariant,
+                askedQuestions = history,
+                customRules = customRules,
+                usedOptions = used,
             )
             if (isPreview && state.outstandingQuestion == null) {
                 Spacer(modifier = Modifier.height(Spacing.sm))
                 NarrowingReadout(state.currentAreaKm2, state.projectedAreaKm2)
             }
             Spacer(modifier = Modifier.height(Spacing.sm))
-            SimActionButtons(state, actions, repeatCount) { showRepeatDialog = true }
+            SimActionButtons(state, actions, repeatCount, used.hasSelection(state)) { showRepeatDialog = true }
         }
     }
 }
@@ -128,7 +136,8 @@ private fun SimSheetScrollContent(
     actions: SimulationActions,
     modifier: Modifier = Modifier,
     askedQuestions: List<AskedQuestion> = emptyList(),
-    rulesVariant: RulesVariant = RulesVariant.Official,
+    customRules: Set<CustomRule> = emptySet(),
+    usedOptions: List<UsedOption> = emptyList(),
 ) {
     val isPreview = state.mode == QuestionSheetMode.Preview
     Column(
@@ -153,7 +162,7 @@ private fun SimSheetScrollContent(
         state.outstandingQuestion?.let { outstanding ->
             OutstandingQuestionCard(outstanding, state, actions, edition)
         }
-        QuestionCategoryChips(state.category, gameSize, actions.onSetCategory)
+        QuestionCategoryChips(state.category, gameSize, actions.onSetCategory, customRules = customRules)
         Text(
             text = stringResource(
                 R.string.question_card_cost,
@@ -162,8 +171,11 @@ private fun SimSheetScrollContent(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        SimCategoryContent(state, edition, gameSize, actions, askedQuestions, rulesVariant)
-        if (state.category != QuestionCategory.Photos) {
+        if (usedOptions.any { it.category == state.category }) {
+            InstructionLine(stringResource(R.string.sim_used_options_hint))
+        }
+        SimCategoryContent(state, edition, gameSize, actions, askedQuestions, SheetRules(customRules, usedOptions))
+        if (state.category.hasPreview) {
             PreviewToggle(isPreview, actions.onTogglePreviewMode)
         }
     }
@@ -176,16 +188,17 @@ private fun SimCategoryContent(
     gameSize: GameSize,
     actions: SimulationActions,
     askedQuestions: List<AskedQuestion>,
-    rulesVariant: RulesVariant,
+    rules: SheetRules,
 ) {
     when (state.category) {
-        QuestionCategory.Radar -> RadarPresetRows(state, edition, actions, askedQuestions)
+        QuestionCategory.Radar -> RadarPresetRows(state, edition, gameSize, actions, askedQuestions, rules)
         QuestionCategory.Thermometer ->
-            ThermometerPresetRow(state, edition, gameSize, actions, askedQuestions, rulesVariant)
-        QuestionCategory.Measuring -> MeasuringContent(state, gameSize, actions, askedQuestions)
-        QuestionCategory.Matching -> MatchingContent(state, gameSize, actions, askedQuestions)
-        QuestionCategory.Tentacles -> TentaclesContent(state, gameSize, actions, askedQuestions)
-        QuestionCategory.Photos -> PhotosContent(state, edition, gameSize, actions, askedQuestions)
+            ThermometerPresetRow(state, edition, gameSize, actions, askedQuestions, rules)
+        QuestionCategory.Measuring -> MeasuringContent(state, gameSize, actions, askedQuestions, rules.used)
+        QuestionCategory.Matching -> MatchingContent(state, gameSize, actions, askedQuestions, rules)
+        QuestionCategory.Tentacles -> TentaclesContent(state, gameSize, actions, askedQuestions, rules.used)
+        QuestionCategory.Photos -> PhotosContent(state, edition, gameSize, actions, askedQuestions, rules)
+        QuestionCategory.Weather -> WeatherContent(state.weatherMetric, rules.used, actions.onSetWeatherMetric)
     }
 }
 
@@ -197,12 +210,16 @@ private fun PhotosContent(
     gameSize: GameSize,
     actions: SimulationActions,
     askedQuestions: List<AskedQuestion>,
+    sheetRules: SheetRules,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val targets = PhotoTarget.entries.filter { it.isAvailableFor(gameSize) }
+    val rules = sheetRules.custom
+    val usedOptions = sheetRules.used
+    val targets = PhotoTarget.listFor(gameSize, rules)
+    val expert = CustomRule.ExpertPhotos in rules
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = state.photoTarget?.let { stringResource(it.labelRes(edition)) }.orEmpty(),
+            value = state.photoTarget?.let { stringResource(it.labelRes(edition, expert)) }.orEmpty(),
             onValueChange = {},
             readOnly = true,
             label = { Text(stringResource(R.string.sim_pick_photo_target)) },
@@ -219,7 +236,7 @@ private fun PhotosContent(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = stringResource(target.labelRes(edition)),
+                            text = stringResource(target.labelRes(edition, expert)),
                             color = if (asked) MaterialTheme.colorScheme.error
                                 else MaterialTheme.colorScheme.onSurface,
                         )
@@ -228,6 +245,7 @@ private fun PhotosContent(
                         actions.onSetPhotoTarget(target)
                         expanded = false
                     },
+                    enabled = !usedOptions.hasPhoto(target),
                     trailingIcon = if (target == state.photoTarget) {
                         { Icon(Icons.Default.Check, contentDescription = null) }
                     } else {
@@ -239,6 +257,8 @@ private fun PhotosContent(
         }
     }
 }
+
+private data class SheetRules(val custom: Set<CustomRule>, val used: List<UsedOption>)
 
 private data class SimOption(
     val labelRes: Int,
@@ -306,9 +326,11 @@ private fun measuringOptions(
     gameSize: GameSize,
     actions: SimulationActions,
     askedQuestions: List<AskedQuestion>,
+    usedOptions: List<UsedOption>,
 ): List<SimOption> = buildList {
     availableFeatureTypes(QuestionCategory.Measuring, gameSize).forEach { ft ->
-        val disabled = ft == FeatureType.Coastline
+        val disabled = ft == FeatureType.Coastline ||
+            usedOptions.hasFeature(QuestionCategory.Measuring, ft.wireValue)
         val repeat = askedQuestions.count {
             it.category == QuestionCategory.Measuring && it.featureType?.wireValue == ft.wireValue
         } > 0
@@ -328,6 +350,7 @@ private fun measuringOptions(
             labelRes = R.string.sim_sea_level_option,
             selected = state.seaLevelSelected,
             onClick = actions.onSelectSeaLevelOption,
+            enabled = !usedOptions.hasSeaLevel(),
         ),
     )
 }
@@ -337,8 +360,12 @@ private fun matchingOptions(
     gameSize: GameSize,
     actions: SimulationActions,
     askedQuestions: List<AskedQuestion>,
+    rules: SheetRules,
 ): List<SimOption> = buildList {
-    availableFeatureTypes(QuestionCategory.Matching, gameSize).forEach { ft ->
+    val usedOptions = rules.used
+    val expert = CustomRule.ExpertMatching in rules.custom
+    val types = availableFeatureTypes(QuestionCategory.Matching, gameSize)
+    (if (expert) types + FeatureType.MajorCity else types).forEach { ft ->
         val repeat = askedQuestions.count {
             it.category == QuestionCategory.Matching && it.featureType?.wireValue == ft.wireValue
         } > 0
@@ -347,6 +374,7 @@ private fun matchingOptions(
                 labelRes = ft.labelRes,
                 selected = state.featureType == ft.wireValue,
                 onClick = { actions.onSetFeatureType(ft.wireValue) },
+                enabled = !usedOptions.hasFeature(QuestionCategory.Matching, ft.wireValue),
                 isRepeat = repeat,
                 hintRes = ft.hintRes,
             ),
@@ -358,6 +386,7 @@ private fun matchingOptions(
                 labelRes = R.string.sim_transit_line_option,
                 selected = state.transitLineSelected,
                 onClick = actions.onSelectTransitLineOption,
+                enabled = !usedOptions.hasTransitLine(),
             ),
         )
     }
@@ -366,7 +395,22 @@ private fun matchingOptions(
             labelRes = R.string.sim_station_name_length_option,
             selected = state.stationNameLengthSelected,
             onClick = actions.onSelectStationNameLengthOption,
+            enabled = !usedOptions.hasStationNameLength(),
         ),
+    )
+    if (expert) addAll(coordinateOptions(state, actions, usedOptions))
+}
+
+private fun coordinateOptions(
+    state: SimulationState,
+    actions: SimulationActions,
+    usedOptions: List<UsedOption>,
+): List<SimOption> = MatchingCoordinate.entries.map { coordinate ->
+    SimOption(
+        labelRes = coordinate.labelRes,
+        selected = state.coordinate == coordinate,
+        onClick = { actions.onSelectCoordinateOption(coordinate) },
+        enabled = !usedOptions.hasCoordinate(coordinate),
     )
 }
 
@@ -384,20 +428,23 @@ private fun InstructionLine(text: String?) {
 private fun RadarPresetRows(
     state: SimulationState,
     edition: Edition,
+    gameSize: GameSize,
     actions: SimulationActions,
     askedQuestions: List<AskedQuestion>,
+    rules: SheetRules,
 ) {
     val instruction = if (state.mode == QuestionSheetMode.Ask) null
         else if (state.seeker == null) stringResource(R.string.sim_place_start)
         else stringResource(R.string.sim_pick_radius)
     InstructionLine(instruction)
-    val presets = QuestionPresets.radarPresets(edition)
+    val presets = QuestionPresets.radarPresets(edition, gameSize, rules.custom)
     val displaySelectedRadius = if (state.isCustomRadius) CUSTOM_RADAR_SENTINEL.toInt() else state.radiusMeters
     presets.chunked(PRESETS_PER_ROW).forEach { chunk ->
         PresetRow(
             items = chunk.map { it.labelRes to it.meters },
             selectedValue = displaySelectedRadius,
             onSelect = actions.onSetRadius,
+            isUsed = { rules.used.hasRadius(it) },
             isRepeatCheck = { meters ->
                 if (meters == CUSTOM_RADAR_SENTINEL) {
                     askedQuestions.count { it.category == QuestionCategory.Radar && it.isCustomRadius } > 0
@@ -411,10 +458,9 @@ private fun RadarPresetRows(
         )
     }
     if (state.isCustomRadius) {
-        val suffix = if (edition == Edition.Imperial)
-            stringResource(R.string.unit_miles_short)
-        else
-            stringResource(R.string.unit_kilometers_short)
+        val suffix = stringResource(
+            if (edition == Edition.Imperial) R.string.unit_miles_short else R.string.unit_kilometers_short,
+        )
         OutlinedTextField(
             value = state.customRadiusText,
             onValueChange = actions.onCustomRadiusChange,
@@ -443,7 +489,7 @@ private fun ThermometerPresetRow(
     gameSize: GameSize,
     actions: SimulationActions,
     askedQuestions: List<AskedQuestion>,
-    rulesVariant: RulesVariant,
+    rules: SheetRules,
 ) {
     val instruction = when {
         state.travelingThermometer != null -> stringResource(R.string.question_thermometer_awaiting_arrival)
@@ -456,18 +502,18 @@ private fun ThermometerPresetRow(
     when {
         state.travelingThermometer != null -> Unit
         state.mode == QuestionSheetMode.Ask -> {
-            ThermometerDistancePresets(state, edition, gameSize, actions, askedQuestions, rulesVariant)
+            ThermometerDistancePresets(state, edition, gameSize, actions, askedQuestions, rules)
             Button(
                 onClick = actions.onStartThermometer,
                 enabled = state.distanceMeters != null && !state.isSubmitting &&
-                    state.outstandingQuestion == null && !state.askingBlocked,
+                    state.outstandingQuestion == null && !state.askingBlocked && !rules.used.hasSelection(state),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.question_thermometer_start_button))
             }
         }
         else -> {
-            ThermometerDistancePresets(state, edition, gameSize, actions, askedQuestions, rulesVariant)
+            ThermometerDistancePresets(state, edition, gameSize, actions, askedQuestions, rules)
             SimAnswerToggle(
                 option1 = R.string.sim_hotter to SimAnswer.Hotter,
                 option2 = R.string.sim_colder to SimAnswer.Colder,
@@ -486,14 +532,15 @@ private fun ThermometerDistancePresets(
     gameSize: GameSize,
     actions: SimulationActions,
     askedQuestions: List<AskedQuestion>,
-    rulesVariant: RulesVariant,
+    rules: SheetRules,
 ) {
-    val presets = QuestionPresets.thermometerPresets(edition, gameSize, rulesVariant)
+    val presets = QuestionPresets.thermometerPresets(edition, gameSize, rules.custom)
     if (presets.isNotEmpty()) {
         PresetRow(
             items = presets.map { it.labelRes to it.meters },
             selectedValue = state.distanceMeters,
             onSelect = actions.onSetDistance,
+            isUsed = { rules.used.hasMeters(QuestionCategory.Thermometer, it.roundToInt()) },
             isRepeatCheck = { meters ->
                 askedQuestions.count { it.category == QuestionCategory.Thermometer && it.distanceMeters == meters } > 0
             },
@@ -507,6 +554,7 @@ private fun PresetRow(
     selectedValue: Int?,
     onSelect: (Int?) -> Unit,
     isRepeatCheck: ((Double) -> Boolean)? = null,
+    isUsed: (Double) -> Boolean = { false },
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -519,6 +567,7 @@ private fun PresetRow(
                 selected = selectedValue == metersInt,
                 onClick = { onSelect(metersInt) },
                 modifier = Modifier.weight(1f),
+                enabled = !isUsed(meters),
                 isRepeat = isRepeatCheck?.invoke(meters) == true,
             )
         }
@@ -582,6 +631,7 @@ private fun SimActionButtons(
     state: SimulationState,
     actions: SimulationActions,
     repeatCount: Int,
+    selectionUsed: Boolean,
     onRepeatConfirmNeeded: () -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -590,7 +640,7 @@ private fun SimActionButtons(
         }
         Button(
             onClick = if (repeatCount > 1) onRepeatConfirmNeeded else actions.onAsk,
-            enabled = simCanAsk(state),
+            enabled = simCanAsk(state) && !selectionUsed,
             modifier = Modifier.weight(1f),
         ) {
             Text(stringResource(R.string.sim_ask))
@@ -604,6 +654,7 @@ private fun MeasuringContent(
     gameSize: GameSize,
     actions: SimulationActions,
     askedQuestions: List<AskedQuestion>,
+    usedOptions: List<UsedOption>,
 ) {
     val instruction = if (state.mode == QuestionSheetMode.Ask) null
         else if (state.seeker == null) stringResource(R.string.sim_place_start)
@@ -611,7 +662,7 @@ private fun MeasuringContent(
     InstructionLine(instruction)
     OptionDropdown(
         stringResource(R.string.sim_pick_feature),
-        measuringOptions(state, gameSize, actions, askedQuestions),
+        measuringOptions(state, gameSize, actions, askedQuestions, usedOptions),
     )
     if (state.mode == QuestionSheetMode.Preview) {
         SimAnswerToggle(
@@ -630,16 +681,18 @@ private fun MatchingContent(
     gameSize: GameSize,
     actions: SimulationActions,
     askedQuestions: List<AskedQuestion>,
+    rules: SheetRules,
 ) {
     val instruction = if (state.mode == QuestionSheetMode.Ask) null
         else if (state.seeker == null) stringResource(R.string.sim_place_start)
-        else if (state.featureType == null && !state.transitLineSelected && !state.stationNameLengthSelected)
+        else if (!simCanAskMatching(state) && !state.transitLineSelected)
             stringResource(R.string.sim_pick_feature)
+        else if (state.coordinate != null) null
         else stringResource(R.string.sim_pick_poi)
     InstructionLine(instruction)
     OptionDropdown(
         stringResource(R.string.sim_pick_feature),
-        matchingOptions(state, gameSize, actions, askedQuestions),
+        matchingOptions(state, gameSize, actions, askedQuestions, rules),
     )
     if (state.transitLineSelected) {
         TransitLineDropdown(state.availableTransitLines, state.selectedTransitLine, actions.onSetTransitLine)
@@ -700,6 +753,7 @@ private fun TentaclesContent(
     gameSize: GameSize,
     actions: SimulationActions,
     askedQuestions: List<AskedQuestion>,
+    usedOptions: List<UsedOption>,
 ) {
     if (gameSize == GameSize.Small) return
     val instruction = when {
@@ -723,7 +777,7 @@ private fun TentaclesContent(
         )
     }
     val featureTypes = availableFeatureTypes(QuestionCategory.Tentacles, gameSize)
-    TentaclesFeatureTypeChips(featureTypes, state, actions, askedQuestions)
+    TentaclesFeatureTypeChips(featureTypes, state, actions, askedQuestions, usedOptions)
     if (state.mode == QuestionSheetMode.Preview) {
         SimAnswerToggle(
             option1 = R.string.sim_nearest to SimAnswer.Nearest,
@@ -742,6 +796,7 @@ private fun TentaclesFeatureTypeChips(
     state: SimulationState,
     actions: SimulationActions,
     askedQuestions: List<AskedQuestion>,
+    usedOptions: List<UsedOption>,
 ) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -755,6 +810,7 @@ private fun TentaclesFeatureTypeChips(
                 label = stringResource(ft.labelRes),
                 selected = state.featureType == ft.wireValue,
                 onClick = { actions.onSetFeatureType(ft.wireValue) },
+                enabled = !usedOptions.hasFeature(QuestionCategory.Tentacles, ft.wireValue),
                 isRepeat = ftRepeatCount > 0,
             )
         }
@@ -777,11 +833,12 @@ private fun simCanAskForCategory(state: SimulationState): Boolean = when (state.
     QuestionCategory.Matching -> simCanAskMatching(state)
     QuestionCategory.Tentacles -> state.withinMeters != null && state.featureType != null
     QuestionCategory.Photos -> state.mode == QuestionSheetMode.Ask && state.photoTarget != null
+    QuestionCategory.Weather -> state.mode == QuestionSheetMode.Ask && state.weatherMetric != null
     else -> false
 }
 
 private fun simCanAskMatching(state: SimulationState): Boolean = when {
-    state.stationNameLengthSelected -> true
+    state.stationNameLengthSelected || state.coordinate != null -> true
     state.transitLineSelected -> state.selectedTransitLine != null
     else -> state.featureType != null
 }
@@ -877,6 +934,7 @@ internal fun categoryLabel(category: QuestionCategory): String = when (category)
     QuestionCategory.Matching -> stringResource(R.string.question_category_matching)
     QuestionCategory.Tentacles -> stringResource(R.string.question_category_tentacles)
     QuestionCategory.Photos -> stringResource(R.string.question_category_photos)
+    QuestionCategory.Weather -> stringResource(R.string.question_category_weather)
 }
 
 private data class NarrowingInfo(
@@ -922,6 +980,7 @@ private fun repeatCountFor(state: SimulationState, askedQuestions: List<AskedQue
                     q.featureType?.wireValue == state.featureType &&
                         q.withinMeters?.roundToInt() == state.withinMeters
                 QuestionCategory.Photos -> q.photoTarget == state.photoTarget
+                QuestionCategory.Weather -> q.weatherMetric == state.weatherMetric
                 else -> false
             }
     }

@@ -1,6 +1,7 @@
 package fr.gshz.hideandseek.feature.chat
 
 import fr.gshz.hideandseek.core.model.ErrorType
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.AskedQuestion
 import fr.gshz.hideandseek.domain.model.ChatMessage
 import fr.gshz.hideandseek.domain.model.ChatMessageReader
@@ -36,6 +37,7 @@ data class ChatUiState(
     val sendError: ErrorType? = null,
     val side: Side? = null,
     val edition: Edition = Edition.Metric,
+    val customRules: Set<CustomRule> = emptySet(),
     val questionsByUuid: Map<String, AskedQuestion> = emptyMap(),
     val selfLocation: DeviceLocation? = null,
     val isRevealing: Boolean = false,
@@ -83,6 +85,10 @@ data class ChatUiState(
     /** The decline escape exists only for photo questions, mirroring the server rule. */
     fun isPhotoQuestion(questionUuid: String): Boolean =
         questionsByUuid[questionUuid]?.category == QuestionCategory.Photos
+
+    /** The server refuses to randomize a weather question. */
+    fun canRandomize(questionUuid: String): Boolean =
+        questionsByUuid[questionUuid]?.category != QuestionCategory.Weather
 
     /** Non-null only for the photo questions a hider can answer by drawing on the map. */
     fun traceableTargetOf(questionUuid: String): PhotoTarget? =

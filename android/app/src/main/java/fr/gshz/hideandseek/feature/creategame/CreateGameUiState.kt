@@ -2,6 +2,7 @@ package fr.gshz.hideandseek.feature.creategame
 
 import fr.gshz.hideandseek.core.model.ErrorType
 import fr.gshz.hideandseek.core.ui.UiText
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.Edition
 import fr.gshz.hideandseek.domain.model.GameSize
 import fr.gshz.hideandseek.domain.model.GtfsRealtimeSelection
@@ -92,7 +93,7 @@ data class CreateGameUiState(
     val size: GameSize = GameSize.Medium,
     val edition: Edition = Edition.Metric,
     /** Only selectable for a Small game; the ViewModel clears it if the size changes away from Small. */
-    val compactMap: Boolean = false,
+    val customRules: Set<CustomRule> = emptySet(),
     val isLoading: Boolean = false,
     val error: ErrorType? = null,
     val errorKey: String? = null,
@@ -142,6 +143,14 @@ data class CreateGameUiState(
     val isCatalogLoading: Boolean = false,
     val catalogError: UiText? = null,
 ) {
+    /** Compact is a variant of the official distances, so the Expert table replaces it. */
+    val effectiveCustomRules: Set<CustomRule>
+        get() = if (CustomRule.ExpertDistances in customRules) {
+            customRules - CustomRule.CompactThermometer
+        } else {
+            customRules
+        }
+
 
     val showFitArea: Boolean get() = size != GameSize.Large
 

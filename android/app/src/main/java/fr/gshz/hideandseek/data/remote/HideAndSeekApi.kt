@@ -1,5 +1,6 @@
 package fr.gshz.hideandseek.data.remote
 
+import fr.gshz.hideandseek.data.remote.dto.QuestionCatalogDto
 import fr.gshz.hideandseek.data.remote.dto.AskQuestionRequest
 import fr.gshz.hideandseek.data.remote.dto.AskedQuestionDto
 import fr.gshz.hideandseek.data.remote.dto.CancelQuestionRequest
@@ -128,6 +129,9 @@ interface HideAndSeekApi {
 
     @GET
     suspend fun listQuestions(@Url url: String): List<AskedQuestionDto>
+
+    @GET
+    suspend fun getQuestionCatalog(@Url url: String): List<QuestionCatalogDto>
 
     @POST
     suspend fun revealQuestion(@Url url: String, @Body body: RevealQuestionRequest): AskedQuestionDto

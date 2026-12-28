@@ -8,22 +8,27 @@ use App\Dto\AskQuestionInput;
 use App\Entity\AskedQuestion;
 use App\Entity\Player;
 use App\Entity\Round;
+use App\Enum\CompassPoint;
+use App\Enum\CustomRule;
 use App\Enum\Edition;
 use App\Enum\FeatureType;
 use App\Enum\GameSize;
+use App\Enum\MatchingCoordinate;
 use App\Enum\MeasuringResult;
+use App\Enum\PhotoTarget;
 use App\Enum\QuestionCategory;
 use App\Enum\QuestionStatus;
 use App\Enum\RoundStatus;
-use App\Enum\RulesVariant;
 use App\Enum\Side;
 use App\Enum\ThermometerResult;
+use App\Enum\WeatherResult;
 use App\ErrorKey;
 use App\Exception\FunctionalException;
 use App\GeoDistance;
 use App\QuestionCatalog\CatalogCategory;
 use App\QuestionCatalog\CatalogDefinition;
 use App\QuestionCatalog\CatalogOption;
+use App\QuestionCatalog\QuestionCycle;
 use App\Repository\AskedQuestionRepository;
 use App\Repository\FeatureRepository;
 use App\Repository\GameTransitStationRepository;
@@ -57,6 +62,7 @@ final readonly class QuestionService
         private ImageStorageInterface $imageStorage,
         private RoundClock $clock,
         private EntityManagerInterface $entityManager,
+        private WeatherService $weatherService,
     ) {
     }
 
@@ -69,21 +75,23 @@ final readonly class QuestionService
     public function ask(Round $round, Player $asker, AskQuestionInput $input): AskedQuestion
     {
         $game = $round->getGame();
-        $this->validateAgainstCatalog($game->getSize(), $game->getEdition(), $game->getRulesVariant(), $input);
+        $this->validateAgainstCatalog($game->getSize(), $game->getEdition(), $game->getCustomRules(), $input);
         $this->assertSeeker($round, $asker);
         $this->assertSeekersAreHunting($round);
         $this->assertNoOutstandingQuestion($round);
 
         $question = $this->buildQuestion($round, $asker, $input);
 
-        $previous = $this->askedQuestions->findAnsweredOrVetoedByRound($round);
-        $repeatCount = 1;
-        foreach ($previous as $prev) {
-            if ($this->questionMatchesQuestion($question, $prev)) {
-                $repeatCount++;
-            }
+        if ($game->hasCustomRule(CustomRule::ExpertRepeat)) {
+            $this->assertOptionNotUsed($question);
+        } else {
+            $question->setRepeatCount($this->repeatCount($question));
         }
-        $question->setRepeatCount($repeatCount);
+
+        // Fetched after every refusal above, and before the transaction so no lock waits on the network.
+        if ($input->category === QuestionCategory::Weather) {
+            $this->takeWeatherReading($question);
+        }
 
         return $this->entityManager->wrapInTransaction(function () use ($question, $asker): AskedQuestion {
             $this->askedQuestions->save($question);
@@ -91,6 +99,48 @@ final readonly class QuestionService
 
             return $question;
         });
+    }
+
+    private function repeatCount(AskedQuestion $question): int
+    {
+        $count = 1;
+        foreach ($this->askedQuestions->findAnsweredOrVetoedByRound($question->getRound()) as $previous) {
+            if ($this->questionMatchesQuestion($question, $previous)) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    private function assertOptionNotUsed(AskedQuestion $question): void
+    {
+        $category = $this->catalogCategory($question);
+        if ($category === null) {
+            return;
+        }
+
+        $history = $this->askedQuestions->findByRoundAndCategory($question->getRound(), $question->getCategory());
+        foreach (array_keys(QuestionCycle::used($category, $history)) as $index) {
+            if (QuestionCycle::matches($category->options[$index], $question)) {
+                throw new FunctionalException(
+                    message: 'This question cannot be asked again until the rest of its category has been.',
+                    errorKey: 'asked_question.already_used',
+                );
+            }
+        }
+    }
+
+    private function catalogCategory(AskedQuestion $question): ?CatalogCategory
+    {
+        $game = $question->getRound()->getGame();
+        foreach (CatalogDefinition::forGame($game->getSize(), $game->getEdition(), $game->getCustomRules()) as $category) {
+            if ($category->key === $question->getCategory()) {
+                return $category;
+            }
+        }
+
+        return null;
     }
 
     public function completeThermometer(
@@ -208,20 +258,15 @@ final readonly class QuestionService
                 $this->assertHider($question->getRound(), $hider);
                 $this->assertPendingQuestion($question);
 
-                $game = $question->getRound()->getGame();
-                $catalog = CatalogDefinition::forGame(
-                    $game->getSize(),
-                    $game->getEdition(),
-                    $game->getRulesVariant(),
-                );
-
-                $categoryCatalog = null;
-                foreach ($catalog as $cat) {
-                    if ($cat->key === $question->getCategory()) {
-                        $categoryCatalog = $cat;
-                        break;
-                    }
+                if ($question->getCategory() === QuestionCategory::Weather) {
+                    throw new FunctionalException(
+                        message: 'Weather questions cannot be randomized.',
+                        errorKey: 'question.weather_not_randomizable',
+                    );
                 }
+
+                $game = $question->getRound()->getGame();
+                $categoryCatalog = $this->catalogCategory($question);
 
                 if ($categoryCatalog === null) {
                     throw new FunctionalException(
@@ -235,10 +280,17 @@ final readonly class QuestionService
                     $question->getCategory(),
                 );
 
-                $availableOptions = array_values(array_filter(
-                    $categoryCatalog->options,
-                    fn(CatalogOption $opt): bool => $this->optionNotYetAsked($opt, $askedInRound, $question),
-                ));
+                $availableOptions = $game->hasCustomRule(CustomRule::ExpertRepeat)
+                    ? $this->unusedOptions($categoryCatalog, $askedInRound, $question)
+                    : array_values(array_filter(
+                        $categoryCatalog->options,
+                        fn(CatalogOption $opt): bool => $this->optionNotYetAsked($opt, $askedInRound, $question),
+                    ));
+
+                // Older transit line asks have no seeker point, which every other matching question needs.
+                if ($question->getCategory() === QuestionCategory::Matching && $question->getSeekerPoint() === null) {
+                    $availableOptions = [];
+                }
 
                 if ($availableOptions === []) {
                     throw new FunctionalException(
@@ -575,6 +627,7 @@ final readonly class QuestionService
             QuestionCategory::Measuring => $this->applyMeasuringInputs($question, $input),
             QuestionCategory::Tentacles => $this->applyTentaclesInputs($question, $input),
             QuestionCategory::Photos => $this->applyPhotoInputs($question, $input),
+            QuestionCategory::Weather => $this->applyWeatherInputs($question, $input),
         };
 
         if ($question->getFeatureType() !== null) {
@@ -624,6 +677,21 @@ final readonly class QuestionService
 
     private function applyMatchingInputs(AskedQuestion $question, AskQuestionInput $input): void
     {
+        if ($input->coordinate !== null) {
+            if ($input->seekerLat === null || $input->seekerLng === null) {
+                throw new FunctionalException(
+                    message: 'This question requires the seeker position.',
+                    errorKey: ErrorKey::QUESTION_SEEKER_POSITION_REQUIRED,
+                );
+            }
+
+            $question
+                ->setSeekerPoint(new Point($input->seekerLng, $input->seekerLat))
+                ->setCoordinate($input->coordinate);
+
+            return;
+        }
+
         if ($input->stationNameLength === true) {
             if ($input->seekerLat === null || $input->seekerLng === null) {
                 throw new FunctionalException(
@@ -670,6 +738,10 @@ final readonly class QuestionService
             );
         }
 
+        if ($input->seekerLat !== null && $input->seekerLng !== null) {
+            // A randomized replacement measures from this point.
+            $question->setSeekerPoint(new Point($input->seekerLng, $input->seekerLat));
+        }
         $question
             ->setTransitLineUuid($line->uuid)
             ->setTransitLineLabel($line->label);
@@ -718,17 +790,70 @@ final readonly class QuestionService
             ->setDistanceMeters($input->distanceMeters);
     }
 
-    private function applyPhotoInputs(AskedQuestion $question, AskQuestionInput $input): void
+    private function applyWeatherInputs(AskedQuestion $question, AskQuestionInput $input): void
     {
-        $size = $question->getRound()->getGame()->getSize();
-        if ($input->photoTarget === null || !$input->photoTarget->isAvailableFor($size)) {
+        if ($input->seekerLat === null || $input->seekerLng === null) {
             throw new FunctionalException(
-                message: 'Photo questions require a photo target available for this game size.',
-                errorKey: 'question.photo_target_unavailable',
+                message: 'Weather questions require the seeker position.',
+                errorKey: 'question.weather_missing_position',
             );
         }
 
-        $question->setPhotoTarget($input->photoTarget);
+        $question
+            ->setWeatherMetric($input->weatherMetric)
+            ->setSeekerPoint(new Point($input->seekerLng, $input->seekerLat));
+    }
+
+    private function takeWeatherReading(AskedQuestion $question): void
+    {
+        [$metric, $seekerPoint] = [$question->getWeatherMetric(), $question->getSeekerPoint()];
+        if ($metric === null || $seekerPoint === null) {
+            throw new \LogicException('Weather question is missing its metric or seeker point.');
+        }
+
+        $snapshot = $this->weatherService->snapshot($question->getRound()->getGame(), $metric);
+        $question->setWeatherReading($snapshot, $this->weatherService->valueAt($snapshot, $seekerPoint));
+    }
+
+    /** The target is already validated against the game's catalog. */
+    private function applyPhotoInputs(AskedQuestion $question, AskQuestionInput $input): void
+    {
+        if ($input->photoTarget === null) {
+            throw $this->photoTargetUnavailable();
+        }
+
+        $this->setPhotoTarget($question, $input->photoTarget);
+    }
+
+    private function setPhotoTarget(AskedQuestion $question, ?PhotoTarget $target): void
+    {
+        $question->setPhotoTarget($target);
+        if ($target === PhotoTarget::RandomLocation) {
+            $question->setRandomTarget($this->rollRandomTarget($question->getRound()));
+        }
+    }
+
+    /** @return array{distanceMeters: int, bearing: string, facing: string} */
+    private function rollRandomTarget(Round $round): array
+    {
+        $game = $round->getGame();
+        $radius = $this->hidingZones->findOneByRound($round)?->getRadiusMeters()
+            ?? RoundTiming::defaultRadiusMeters($game->getSize(), $game->getEdition());
+        $points = CompassPoint::cases();
+
+        return [
+            'distanceMeters' => random_int(1, max(1, (int) $radius)),
+            'bearing' => $points[random_int(0, count($points) - 1)]->value,
+            'facing' => $points[random_int(0, count($points) - 1)]->value,
+        ];
+    }
+
+    private function photoTargetUnavailable(): FunctionalException
+    {
+        return new FunctionalException(
+            message: 'Photo questions require a photo target available in this game.',
+            errorKey: 'question.photo_target_unavailable',
+        );
     }
 
     private function initialDeadline(Round $round, AskQuestionInput $input): ?\DateTimeImmutable
@@ -857,6 +982,7 @@ final readonly class QuestionService
             QuestionCategory::Measuring => $this->revealMeasuring($question, $point, $hiderAltitude),
             QuestionCategory::Tentacles => $this->revealTentacles($question, $point),
             QuestionCategory::Photos => null,
+            QuestionCategory::Weather => $this->revealWeather($question, $point),
         };
 
         $question->setRevealedAt($revealedAt);
@@ -885,6 +1011,22 @@ final readonly class QuestionService
         $question->setRadarAnswer($this->computeRadarAnswer($hiderPoint, $seekerPoint, $radiusMeters));
     }
 
+    private function revealWeather(AskedQuestion $question, Point $hiderPoint): void
+    {
+        $snapshot = $question->getWeatherSnapshot();
+        $seekerValue = $question->getWeatherSeekerValue();
+        if ($snapshot === null || $seekerValue === null) {
+            throw new \LogicException('Weather question is missing its snapshot.');
+        }
+
+        $comparison = $this->weatherService->valueAt($snapshot, $hiderPoint) <=> $seekerValue;
+        $question->setWeatherAnswer(match ($comparison) {
+            1 => WeatherResult::Higher,
+            -1 => WeatherResult::Lower,
+            default => WeatherResult::Equal,
+        });
+    }
+
     private function revealThermometer(AskedQuestion $question, Point $hiderPoint): void
     {
         $startPoint = $question->getStartPoint();
@@ -898,6 +1040,18 @@ final readonly class QuestionService
 
     private function revealMatching(AskedQuestion $question, Point $hiderPoint): void
     {
+        $coordinate = $question->getCoordinate();
+        if ($coordinate !== null) {
+            $seekerPoint = $question->getSeekerPoint() ?? throw new \LogicException('Missing seeker point.');
+            $size = $question->getRound()->getGame()->getSize();
+            $band = fn(Point $point): array => MatchingCoordinate::band(
+                $coordinate->of($point->getLatitude(), $point->getLongitude()),
+                $size,
+            );
+            $question->setMatchingAnswer($band($hiderPoint) === $band($seekerPoint));
+
+            return;
+        }
         if ($question->getTransitLineUuid() !== null) {
             $this->revealTransitLine($question, $hiderPoint);
 
@@ -1074,7 +1228,7 @@ final readonly class QuestionService
         array $askedInRound,
         AskedQuestion $currentQuestion,
     ): bool {
-        if ($option->custom) {
+        if ($option->custom || $option->transitLine || QuestionCycle::matches($option, $currentQuestion)) {
             return false;
         }
         foreach ($askedInRound as $asked) {
@@ -1084,30 +1238,7 @@ final readonly class QuestionService
             if ($asked->getStatus() === QuestionStatus::Randomized) {
                 continue;
             }
-            if ($this->optionMatchesQuestion($option, $asked)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private function optionMatchesQuestion(CatalogOption $option, AskedQuestion $question): bool
-    {
-        if ($option->photoTarget !== null && $option->photoTarget !== $question->getPhotoTarget()) {
-            return false;
-        }
-        if ($option->featureType !== null && $option->featureType !== $question->getFeatureType()) {
-            return false;
-        }
-        if ($option->meters !== null) {
-            $qMeters = match ($question->getCategory()) {
-                QuestionCategory::Radar => $question->getRadiusMeters(),
-                QuestionCategory::Thermometer => $question->getDistanceMeters(),
-                QuestionCategory::Tentacles => $question->getWithinMeters(),
-                default => null,
-            };
-            if ($qMeters === null || abs($option->meters - $qMeters) > 0.01) {
+            if (QuestionCycle::matches($option, $asked)) {
                 return false;
             }
         }
@@ -1139,7 +1270,7 @@ final readonly class QuestionService
         };
 
         if ($aMeters !== null && $bMeters !== null) {
-            if (abs($aMeters - $bMeters) > 0.01) {
+            if (abs($aMeters - $bMeters) > 0.5) {
                 return false;
             }
         } elseif ($aMeters !== null || $bMeters !== null) {
@@ -1156,6 +1287,14 @@ final readonly class QuestionService
             return false;
         }
 
+        if ($a->getCoordinate() !== $b->getCoordinate()) {
+            return false;
+        }
+
+        if ($a->getWeatherMetric() !== $b->getWeatherMetric()) {
+            return false;
+        }
+
         $aPhoto = $a->getPhotoTarget();
         $bPhoto = $b->getPhotoTarget();
         if ($aPhoto !== null && $bPhoto !== null) {
@@ -1169,6 +1308,30 @@ final readonly class QuestionService
         return true;
     }
 
+    /**
+     * The question being replaced neither counts as asked nor may come back as its own replacement.
+     *
+     * @param list<AskedQuestion> $askedInRound
+     *
+     * @return list<CatalogOption>
+     */
+    private function unusedOptions(CatalogCategory $category, array $askedInRound, AskedQuestion $current): array
+    {
+        $used = QuestionCycle::used($category, array_values(array_filter(
+            $askedInRound,
+            fn(AskedQuestion $asked): bool => $asked->getUuid() !== $current->getUuid(),
+        )));
+
+        return array_values(array_filter(
+            $category->options,
+            fn(CatalogOption $opt, int $index): bool => !$opt->custom
+                && !$opt->transitLine
+                && !isset($used[$index])
+                && !QuestionCycle::matches($opt, $current),
+            ARRAY_FILTER_USE_BOTH,
+        ));
+    }
+
     private function buildQuestionFromCatalog(
         Round $round,
         Player $asker,
@@ -1176,8 +1339,10 @@ final readonly class QuestionService
         CatalogOption $option,
         AskedQuestion $original,
     ): AskedQuestion {
-        $deadline = new \DateTimeImmutable()
-            ->modify(sprintf('+%d minutes', RoundTiming::standardAnswerWindowMinutes()));
+        $windowMinutes = $category === QuestionCategory::Photos
+            ? RoundTiming::photoAnswerWindowMinutes($round->getGame()->getSize())
+            : RoundTiming::standardAnswerWindowMinutes();
+        $deadline = new \DateTimeImmutable()->modify(sprintf('+%d minutes', $windowMinutes));
         $question = new AskedQuestion($round, $asker, $category, $deadline);
 
         match ($category) {
@@ -1189,7 +1354,8 @@ final readonly class QuestionService
             QuestionCategory::Matching => $question
                 ->setFeatureType($option->featureType)
                 ->setSeekerPoint($original->getSeekerPoint())
-                ->setStationNameLength($option->stationNameLength),
+                ->setStationNameLength($option->stationNameLength)
+                ->setCoordinate($option->coordinate),
             QuestionCategory::Measuring => $question
                 ->setFeatureType($option->seaLevel ? null : $option->featureType)
                 ->setSeekerPoint($original->getSeekerPoint())
@@ -1199,8 +1365,8 @@ final readonly class QuestionService
                 ->setFeatureType($option->featureType)
                 ->setWithinMeters($option->meters)
                 ->setSeekerPoint($original->getSeekerPoint()),
-            QuestionCategory::Photos => $question
-                ->setPhotoTarget($option->photoTarget),
+            QuestionCategory::Photos => $this->setPhotoTarget($question, $option->photoTarget),
+            QuestionCategory::Weather => throw new \LogicException('Weather questions are never randomized.'),
         };
 
         return $question;
@@ -1228,13 +1394,14 @@ final readonly class QuestionService
         $question->setRevealDeadlineAt(null);
     }
 
+    /** @param list<CustomRule> $rules */
     private function validateAgainstCatalog(
         GameSize $size,
         Edition $edition,
-        RulesVariant $rulesVariant,
+        array $rules,
         AskQuestionInput $data,
     ): void {
-        $categories = CatalogDefinition::forGame($size, $edition, $rulesVariant);
+        $categories = CatalogDefinition::forGame($size, $edition, $rules);
         foreach ($categories as $category) {
             if ($category->key !== $data->category) {
                 continue;
@@ -1248,7 +1415,8 @@ final readonly class QuestionService
                 QuestionCategory::Matching => $this->validateMatchingOption($category, $data),
                 QuestionCategory::Measuring => $this->validateMeasuringOption($category, $data),
                 QuestionCategory::Tentacles => $this->validateTentaclesOption($category, $data),
-                QuestionCategory::Photos => null,
+                QuestionCategory::Photos => $this->validatePhotoOption($category, $data),
+                QuestionCategory::Weather => $this->validateWeatherOption($category, $data),
             };
 
             return;
@@ -1258,6 +1426,31 @@ final readonly class QuestionService
             message: 'This question category is not available for this game size.',
             errorKey: 'asked_question.category_unavailable',
         );
+    }
+
+    private function validateWeatherOption(CatalogCategory $category, AskQuestionInput $data): void
+    {
+        foreach ($category->options as $option) {
+            if ($option->weatherMetric === $data->weatherMetric) {
+                return;
+            }
+        }
+
+        throw new FunctionalException(
+            message: 'Weather questions require a metric available in this game.',
+            errorKey: 'question.weather_metric_unavailable',
+        );
+    }
+
+    private function validatePhotoOption(CatalogCategory $category, AskQuestionInput $data): void
+    {
+        foreach ($category->options as $option) {
+            if ($option->photoTarget === $data->photoTarget) {
+                return;
+            }
+        }
+
+        throw $this->photoTargetUnavailable();
     }
 
     private function validateNumericOption(CatalogCategory $category, AskQuestionInput $data, ?float $value): void
@@ -1270,7 +1463,7 @@ final readonly class QuestionService
         }
 
         foreach ($category->options as $option) {
-            if ($option->meters !== null && abs($option->meters - $value) < 0.01) {
+            if ($option->meters !== null && abs($option->meters - $value) <= 0.5) {
                 return;
             }
         }
@@ -1297,6 +1490,19 @@ final readonly class QuestionService
 
     private function validateMatchingOption(CatalogCategory $category, AskQuestionInput $data): void
     {
+        if ($data->coordinate !== null) {
+            foreach ($category->options as $option) {
+                if ($option->coordinate === $data->coordinate) {
+                    return;
+                }
+            }
+
+            throw new FunctionalException(
+                message: 'Latitude and longitude matching is not available for this game.',
+                errorKey: 'asked_question.coordinate_unavailable',
+            );
+        }
+
         if ($data->stationNameLength === true) {
             foreach ($category->options as $option) {
                 if ($option->stationNameLength) {
@@ -1385,7 +1591,7 @@ final readonly class QuestionService
                 $option->featureType === $data->featureType
                 && (
                     $option->meters === null
-                    || ($data->withinMeters !== null && abs($option->meters - $data->withinMeters) < 0.01)
+                    || ($data->withinMeters !== null && abs($option->meters - $data->withinMeters) <= 0.5)
                 )
             ) {
                 return;

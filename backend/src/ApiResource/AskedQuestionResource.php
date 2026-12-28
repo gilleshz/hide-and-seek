@@ -15,10 +15,13 @@ use App\Dto\CompleteThermometerInput;
 use App\Entity\AskedQuestion;
 use App\Entity\Round;
 use App\Enum\FeatureType;
+use App\Enum\MatchingCoordinate;
 use App\Enum\MeasuringResult;
 use App\Enum\PhotoTarget;
 use App\Enum\QuestionCategory;
 use App\Enum\ThermometerResult;
+use App\Enum\WeatherMetric;
+use App\Enum\WeatherResult;
 use App\Serializer\Group;
 use App\State\AnswerPhotoQuestionProcessor;
 use App\State\AskedQuestionCollectionProvider;
@@ -144,6 +147,9 @@ final class AskedQuestionResource
     public ?FeatureType $featureType;
 
     #[Groups([Group::QUESTION_READ])]
+    public ?MatchingCoordinate $coordinate;
+
+    #[Groups([Group::QUESTION_READ])]
     public ?float $withinMeters;
 
     #[Groups([Group::QUESTION_READ])]
@@ -173,6 +179,14 @@ final class AskedQuestionResource
     #[Groups([Group::QUESTION_READ])]
     public ?PhotoTarget $photoTarget;
 
+    /**
+     * Relative to the hiders' zone centre, which seekers do not know: never carries coordinates.
+     *
+     * @var array{distanceMeters: int, bearing: string, facing: string}|null
+     */
+    #[Groups([Group::QUESTION_READ])]
+    public ?array $randomTarget = null;
+
     #[Groups([Group::QUESTION_READ])]
     public ?bool $radarAnswer;
 
@@ -187,6 +201,16 @@ final class AskedQuestionResource
 
     #[Groups([Group::QUESTION_READ])]
     public ?string $tentaclesAnswer;
+
+    #[Groups([Group::QUESTION_READ])]
+    public ?WeatherMetric $weatherMetric = null;
+
+    /** The seekers' reading only: the hiders' is never stored nor sent. */
+    #[Groups([Group::QUESTION_READ])]
+    public ?int $weatherSeekerValue = null;
+
+    #[Groups([Group::QUESTION_READ])]
+    public ?WeatherResult $weatherAnswer = null;
 
     #[Groups([Group::QUESTION_READ])]
     public string $status;
@@ -215,6 +239,7 @@ final class AskedQuestionResource
         $self->revealDeadlineAt = $question->getRevealDeadlineAt();
         $self->revealedAt = $question->getRevealedAt();
         $self->featureType = $question->getFeatureType();
+        $self->coordinate = $question->getCoordinate();
         $self->withinMeters = $question->getWithinMeters();
         $self->radiusMeters = $question->getRadiusMeters();
         $self->distanceMeters = $question->getDistanceMeters();
@@ -225,11 +250,15 @@ final class AskedQuestionResource
         $self->endLat = $question->getEndPoint()?->getLatitude();
         $self->endLng = $question->getEndPoint()?->getLongitude();
         $self->photoTarget = $question->getPhotoTarget();
+        $self->randomTarget = $question->getRandomTarget();
         $self->radarAnswer = $revealed ? $question->getRadarAnswer() : null;
         $self->thermometerAnswer = $revealed ? $question->getThermometerAnswer() : null;
         $self->matchingAnswer = $revealed ? $question->getMatchingAnswer() : null;
         $self->measuringAnswer = $revealed ? $question->getMeasuringAnswer() : null;
         $self->tentaclesAnswer = $revealed ? $question->getTentaclesAnswer() : null;
+        $self->weatherMetric = $question->getWeatherMetric();
+        $self->weatherSeekerValue = $question->getWeatherSeekerValue();
+        $self->weatherAnswer = $revealed ? $question->getWeatherAnswer() : null;
         $self->status = $question->getStatus()->value;
         $self->isCustomRadius = $question->isCustomRadius();
         $self->repeatCount = $question->getRepeatCount();

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Enum\CustomRule;
 use App\Enum\Edition;
 use App\Enum\GameSize;
-use App\Enum\RulesVariant;
 use App\Repository\GameRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
@@ -32,13 +32,9 @@ class Game
     #[ORM\Column(type: 'string', length: 16, enumType: Edition::class)]
     private Edition $edition;
 
-    #[ORM\Column(
-        type: 'string',
-        length: 16,
-        enumType: RulesVariant::class,
-        options: ['default' => RulesVariant::Official->value],
-    )]
-    private RulesVariant $rulesVariant = RulesVariant::Official;
+    /** @var list<CustomRule> */
+    #[ORM\Column(type: 'json', enumType: CustomRule::class, options: ['default' => '[]'])]
+    private array $customRules = [];
 
     #[ORM\Column(type: 'float', nullable: true)]
     private ?float $boundarySwLat = null;
@@ -77,17 +73,18 @@ class Game
     #[ORM\Column(type: 'datetime_immutable')]
     private \DateTimeImmutable $updatedAt;
 
+    /** @param list<CustomRule> $customRules */
     public function __construct(
         string $name,
         GameSize $size,
         Edition $edition,
-        RulesVariant $rulesVariant = RulesVariant::Official,
+        array $customRules = [],
     ) {
         $this->uuid = Uuid::v4()->toRfc4122();
         $this->name = $name;
         $this->size = $size;
         $this->edition = $edition;
-        $this->rulesVariant = $rulesVariant;
+        $this->customRules = $customRules;
         $this->createdAt = new \DateTimeImmutable();
         $this->updatedAt = $this->createdAt;
     }
@@ -141,17 +138,24 @@ class Game
         return $this;
     }
 
-    public function getRulesVariant(): RulesVariant
+    /** @return list<CustomRule> */
+    public function getCustomRules(): array
     {
-        return $this->rulesVariant;
+        return $this->customRules;
     }
 
-    public function setRulesVariant(RulesVariant $rulesVariant): self
+    /** @param list<CustomRule> $customRules */
+    public function setCustomRules(array $customRules): self
     {
-        $this->rulesVariant = $rulesVariant;
+        $this->customRules = $customRules;
         $this->touch();
 
         return $this;
+    }
+
+    public function hasCustomRule(CustomRule $rule): bool
+    {
+        return in_array($rule, $this->customRules, true);
     }
 
     public function isPossibleAreaSharedWithHiders(): bool

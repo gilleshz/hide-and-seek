@@ -18,7 +18,7 @@ import fr.gshz.hideandseek.domain.model.LocationUpdate
 import fr.gshz.hideandseek.domain.model.Player
 import fr.gshz.hideandseek.domain.model.Round
 import fr.gshz.hideandseek.domain.model.RoundStatus
-import fr.gshz.hideandseek.domain.model.RulesVariant
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.ScoreDeclaration
 import fr.gshz.hideandseek.domain.model.Side
 import fr.gshz.hideandseek.domain.model.TransitLine
@@ -232,7 +232,7 @@ class MapSessionViewModel @Suppress("LongParameterList") @Inject constructor(
             side = info.side,
             edition = info.edition,
             gameSize = info.gameSize,
-            rulesVariant = info.rulesVariant,
+            customRules = info.customRules,
             boundary = info.boundary,
             boundaryGeoJson = info.boundaryGeoJson,
             transitOverlayGeoJson = info.transitOverlayGeoJson,
@@ -299,7 +299,7 @@ class MapSessionViewModel @Suppress("LongParameterList") @Inject constructor(
                         gameName = game.name,
                         edition = game.edition,
                         gameSize = game.size,
-                        rulesVariant = game.rulesVariant,
+                        customRules = game.customRules,
                         boundary = game.toMapBounds(),
                         boundaryGeoJson = game.boundaryGeoJson,
                         selectedTransitLines = game.selectedTransitLines,
@@ -534,7 +534,7 @@ class MapSessionViewModel @Suppress("LongParameterList") @Inject constructor(
         val gameName: String = "",
         val edition: Edition = Edition.Metric,
         val gameSize: GameSize = GameSize.Small,
-        val rulesVariant: RulesVariant = RulesVariant.Official,
+        val customRules: Set<CustomRule> = emptySet(),
         val side: Side? = null,
         val boundary: MapBounds? = null,
         val transitOverlayGeoJson: String? = null,
@@ -571,7 +571,7 @@ data class MapSessionUiState(
     val side: Side? = null,
     val edition: Edition = Edition.Metric,
     val gameSize: GameSize = GameSize.Small,
-    val rulesVariant: RulesVariant = RulesVariant.Official,
+    val customRules: Set<CustomRule> = emptySet(),
     val boundary: MapBounds? = null,
     val boundaryGeoJson: String? = null,
     val transitOverlayGeoJson: String? = null,

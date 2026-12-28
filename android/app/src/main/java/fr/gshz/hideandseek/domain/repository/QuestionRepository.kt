@@ -1,5 +1,7 @@
 package fr.gshz.hideandseek.domain.repository
 
+import fr.gshz.hideandseek.domain.model.WeatherMetric
+import fr.gshz.hideandseek.domain.model.UsedOption
 import fr.gshz.hideandseek.domain.model.AskedQuestion
 import fr.gshz.hideandseek.domain.model.FeatureAskRequest
 import fr.gshz.hideandseek.domain.model.PhotoTarget
@@ -32,8 +34,17 @@ interface QuestionRepository {
         photoTarget: PhotoTarget,
     ): AskedQuestion
 
+    suspend fun askWeatherQuestion(
+        roundUuid: String,
+        askerPlayerUuid: String,
+        weatherMetric: WeatherMetric,
+        seekerLat: Double,
+        seekerLng: Double,
+    ): AskedQuestion
+
     suspend fun getQuestion(questionUuid: String): AskedQuestion
     suspend fun listQuestions(roundUuid: String): List<AskedQuestion>
+    suspend fun listUsedOptions(gameUuid: String): List<UsedOption>
     suspend fun revealQuestion(questionUuid: String, revealingPlayerUuid: String): AskedQuestion
     suspend fun revealPhotoQuestion(questionUuid: String, playerUuid: String, imageUri: String): AskedQuestion
     suspend fun cannotAnswerQuestion(questionUuid: String): AskedQuestion

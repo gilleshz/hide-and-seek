@@ -30,6 +30,8 @@ use App\Repository\RoundMembershipRepository;
 use App\Service\ChatService;
 use App\Service\IdentityResolver;
 use App\Service\MercureJwtService;
+use App\Service\OutboundHttpFetcher;
+use App\Service\OutboundUrlGuard;
 use App\Service\OverpassHttpClient;
 use App\Service\OverpassService;
 use App\Service\PossibleAreaService;
@@ -37,6 +39,7 @@ use App\Service\QuestionMessageFormatter;
 use App\Service\QuestionService;
 use App\Service\RoundClock;
 use App\Service\TransitLineResolver;
+use App\Service\WeatherService;
 use App\State\AskedQuestionRevealProcessor;
 use App\Storage\ImageStorageInterface;
 use App\Tests\Fake\FakeMercureHub;
@@ -47,6 +50,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -230,6 +234,10 @@ final class AskedQuestionRevealProcessorTest extends TestCase
             $this->createStub(ImageStorageInterface::class),
             new RoundClock(),
             $entityManager,
+            new WeatherService(
+                new OutboundHttpFetcher(new MockHttpClient(), new OutboundUrlGuard(), new NullLogger()),
+                new NullLogger(),
+            ),
         );
 
         return new AskedQuestionRevealProcessor(

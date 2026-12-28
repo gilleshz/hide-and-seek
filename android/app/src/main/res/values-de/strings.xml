@@ -43,8 +43,18 @@
     <string name="custom_rule_smaller_thermometer">Kleineres Thermometer</string>
     <string name="custom_rule_smaller_thermometer_hint_metric">Kleine Spiele nutzen 2 km statt 5 km.</string>
     <string name="custom_rule_smaller_thermometer_hint_imperial">Kleine Spiele nutzen 1 mi statt 3 mi.</string>
-    <string name="custom_rule_smaller_thermometer_summary_metric">Kleineres Thermometer: 2 km statt 5 km</string>
-    <string name="custom_rule_smaller_thermometer_summary_imperial">Kleineres Thermometer: 1 mi statt 3 mi</string>
+    <string name="custom_rule_expert_mode">Expertenmodus</string>
+    <string name="custom_rule_expert_mode_hint">Aktiviert alle Expertenregeln darunter.</string>
+    <string name="custom_rule_expert_distances">Experten-Distanzen</string>
+    <string name="custom_rule_expert_distances_hint">Andere Radar- und Thermometer-Distanzen je nach Spielgröße. Kein eigener Radarradius.</string>
+    <string name="custom_rule_expert_categories">Ohne Messen und Tentakel</string>
+    <string name="custom_rule_expert_categories_hint">Beide Fragekategorien entfallen.</string>
+    <string name="custom_rule_expert_no_reward">Doppelte Belohnung bei „Nein“</string>
+    <string name="custom_rule_expert_no_reward_hint">Ein „Nein“ bei Abgleich oder Radar, oder „kälter“ beim Thermometer, verdoppelt gezogene und behaltene Karten.</string>
+    <string name="custom_rule_expert_repeat">Keine vorzeitigen Wiederholungen</string>
+    <string name="custom_rule_expert_repeat_hint">Eine Frage kann erst erneut gestellt werden, wenn alle Fragen ihrer Kategorie gestellt wurden.</string>
+    <string name="sim_used_options_hint">Ausgegraute Fragen wurden schon gestellt. Sie kommen wieder, sobald die ganze Kategorie gestellt wurde.</string>
+    <string name="error_question_already_used">Diese Frage kommt wieder, sobald alle Fragen ihrer Kategorie gestellt wurden.</string>
     <string name="section_expand">Ausklappen</string>
     <string name="section_collapse">Einklappen</string>
     <string name="create_game_button">Erstellen</string>
@@ -279,6 +289,13 @@
     <string name="question_thermo_2km">2 km</string>
     <string name="question_thermo_5km">5 km</string>
     <string name="question_thermo_15km">15 km</string>
+    <string name="question_thermo_3km">3 km</string>
+    <string name="question_thermo_10km">10 km</string>
+    <string name="question_thermo_40km">40 km</string>
+    <string name="question_thermo_80km">80 km</string>
+    <string name="question_thermo_2mi">2 mi</string>
+    <string name="question_thermo_5mi">5 mi</string>
+    <string name="question_thermo_25mi">25 mi</string>
     <string name="question_thermo_75km">75 km</string>
     <string name="question_thermo_half_mi">½ mi</string>
     <string name="question_thermo_1mi">1 mi</string>
@@ -884,4 +901,90 @@
     <string name="lobby_precise_location_settings">Einstellungen öffnen</string>
     <string name="lobby_location_off">Standortfreigabe ist aus. Andere Spieler können dich nicht sehen.</string>
     <string name="lobby_location_enable">Aktivieren</string>
+    <string name="photo_target_nearest_street">Nächste Straße</string>
+    <string name="photo_target_selfie_above">Selfie von oben</string>
+    <string name="photo_target_selfie_front">Selfie von vorn</string>
+    <string name="photo_target_selfie_below">Selfie von unten</string>
+    <string name="photo_target_three_trees">Drei Bäume</string>
+    <string name="photo_target_roundabout">Kreisverkehr</string>
+    <string name="photo_target_coastline">Küste</string>
+    <string name="photo_target_inland_water">Größtes Binnengewässer</string>
+    <string name="photo_target_three_buildings">Drei Gebäude</string>
+    <string name="photo_target_station_interior">Stationsinneres</string>
+    <string name="photo_target_sports_field">Sportplatz</string>
+    <string name="photo_target_every_rail_stop">Alle Bahnhalte in eurer Zone</string>
+    <string name="question_photos_ask_nearest_street">Schickt mir ein Foto der Straße, die euch am nächsten ist, mit beiden Straßenseiten.</string>
+    <string name="question_photos_ask_selfie_above">Schickt mir ein Foto von euch von oben: Arm gerade nach oben, Handy parallel zum Boden, Standardobjektiv.</string>
+    <string name="question_photos_ask_selfie_front">Schickt mir ein Foto von euch von vorn: Arm gerade nach vorn, Handy aufrecht, Standardobjektiv.</string>
+    <string name="question_photos_ask_selfie_below">Schickt mir ein Foto von euch von unten: Arm gerade nach unten, Handy waagerecht, Standardobjektiv. Ihr füllt höchstens ein Fünftel des Bildes.</string>
+    <string name="question_photos_ask_three_trees">Schickt mir ein Foto der drei Bäume, die eurer Station am nächsten sind, jeden ganz, von einem Stationseingang aus. Schickt zusätzliche Fotos zuerst in den Chat.</string>
+    <string name="question_photos_ask_roundabout">Schickt mir ein Foto eines Kreisverkehrs, vom Rand zur Mitte, mit dem weitesten Objektiv.</string>
+    <string name="question_photos_ask_coastline">Schickt mir ein Foto einer Küste: Wasser trifft Land, wenn möglich mit Horizont, höchstens 3-facher Zoom.</string>
+    <string name="question_photos_ask_inland_water">Schickt mir ein Foto des größten Binnengewässers, mit beiden Ufern oder dem Horizont, höchstens 3-facher Zoom.</string>
+    <string name="question_photos_ask_three_buildings">Schickt mir ein Foto von drei Gebäuden, die von eurer Station aus sichtbar sind. Von einem Eingang aus, je mit Sockel, ganzer Breite und bis zu vier Stockwerken. Schickt zusätzliche Fotos zuerst in den Chat.</string>
+    <string name="question_photos_ask_station_interior">Schickt mir ein Foto vom Inneren eurer Station: so viel wie möglich vom größten Innenraum, weitestes Objektiv.</string>
+    <string name="question_photos_ask_sports_field">Schickt mir ein Foto eines Sportplatzes, vom Rand zur Mitte, Standardobjektiv.</string>
+    <string name="question_photos_ask_every_rail_stop">Schickt mir ein Foto von jedem Bahnhalt in eurer Zone außer eurer Station, mit Eingang und einem Teil der Tür. Schickt zusätzliche Fotos zuerst in den Chat.</string>
+    <string name="question_photos_ask_widest_street_expert">Schickt mir ein Foto der breitesten Straße in eurer Nähe, quer zur Straße, auf Augenhöhe, mit dem weitesten Objektiv.</string>
+    <string name="question_photos_ask_tallest_structure_in_sightline_expert">Schickt mir ein Foto des höchsten Bauwerks in eurer Sichtlinie, in voller Breite, die Spitze im oberen Drittel.</string>
+    <string name="question_photos_ask_building_visible_from_station_expert">Schickt mir ein Foto eines Gebäudes, das von eurer Station aus sichtbar ist. Von einem Eingang aus, mit Sockel, ganzer Breite und bis zu vier Stockwerken.</string>
+    <string name="question_photos_ask_tallest_building_from_station_expert">Schickt mir ein Foto des höchsten Gebäudes mit mehr als drei Stockwerken, das von eurer Station aus sichtbar ist. Von einem Eingang aus, mit Dach und ganzer Breite, die Spitze im oberen Drittel.</string>
+    <string name="question_photos_ask_train_platform_expert">Schickt mir ein Foto eines Bahnsteigs, Handy aufrecht auf Augenhöhe, höchstens 2-facher Zoom.</string>
+    <string name="question_photos_ask_tallest_mountain_from_station_expert">Schickt mir ein Foto des höchsten Berges, der von eurer Station aus sichtbar ist, von einem Eingang aus, höchstens 3-facher Zoom, Gipfel im oberen Drittel.</string>
+    <string name="question_photos_ask_random_location">Schickt mir ein Foto von einem zufälligen Punkt: %1$s vom Zentrum eurer Zone Richtung %2$s, Blickrichtung %3$s.</string>
+    <string name="custom_rule_expert_photos">Experten-Fotofragen</string>
+    <string name="custom_rule_expert_photos_hint">Eine andere Liste von Fotofragen.</string>
+    <string name="custom_rule_random_photo">Foto von einem Zufallsort</string>
+    <string name="custom_rule_random_photo_hint">Ein Foto von einem zufälligen Punkt in der Versteckzone.</string>
+    <string name="photo_target_station_platform">Bahnsteig einer Haltestelle</string>
+    <string name="photo_target_random_location">Zufallsort</string>
+    <string name="chat_random_target_hint">Öffnet die Karte, um den Punkt zu finden.</string>
+    <string name="random_target_title">Fotopunkt</string>
+    <string name="random_target_distance">Noch %1$s, Richtung %2$s</string>
+    <string name="random_target_arrived">Ihr seid am Punkt.</string>
+    <string name="random_target_facing">Blickrichtung für das Foto: %1$s.</string>
+    <string name="random_target_heading">Ihr blickt nach %1$s.</string>
+    <string name="random_target_heading_ok">Die Blickrichtung stimmt.</string>
+    <string name="random_target_no_compass">Kein Kompass auf diesem Gerät.</string>
+    <string name="random_target_unreachable">Ist der Punkt unerreichbar, wählt im Chat „Ich kann nicht antworten“.</string>
+    <string name="random_target_arrow">Richtung zum Punkt</string>
+    <string name="compass_n">Norden</string>
+    <string name="compass_ne">Nordosten</string>
+    <string name="compass_e">Osten</string>
+    <string name="compass_se">Südosten</string>
+    <string name="compass_s">Süden</string>
+    <string name="compass_sw">Südwesten</string>
+    <string name="compass_w">Westen</string>
+    <string name="compass_nw">Nordwesten</string>
+    <string name="question_category_weather">Wetter</string>
+    <string name="custom_rule_weather">Wetterfragen</string>
+    <string name="custom_rule_weather_hint">Vergleicht Temperatur, Luftfeuchtigkeit, Wind, Luftqualität oder Regenwahrscheinlichkeit zwischen Suchenden und Versteckten.</string>
+    <string name="weather_metric_temperature">Temperatur</string>
+    <string name="weather_metric_humidity">Luftfeuchtigkeit</string>
+    <string name="weather_metric_wind">Windgeschwindigkeit</string>
+    <string name="weather_metric_air_quality">Luftqualität</string>
+    <string name="weather_metric_rain_chance">Regenwahrscheinlichkeit</string>
+    <string name="question_weather_ask_temperature">Unsere Temperatur ist <xliff:g id="value">%1$s</xliff:g>. Ist eure höher oder niedriger?</string>
+    <string name="question_weather_ask_humidity">Unsere Luftfeuchtigkeit ist <xliff:g id="value">%1$s</xliff:g>. Ist eure höher oder niedriger?</string>
+    <string name="question_weather_ask_wind">Unsere Windgeschwindigkeit ist <xliff:g id="value">%1$s</xliff:g>. Ist eure höher oder niedriger?</string>
+    <string name="question_weather_ask_air_quality">Unser Luftqualitätsindex ist <xliff:g id="value">%1$s</xliff:g>. Ist eurer höher oder niedriger?</string>
+    <string name="question_weather_ask_rain_chance">Unsere Regenwahrscheinlichkeit ist <xliff:g id="value">%1$s</xliff:g>. Ist eure höher oder niedriger?</string>
+    <string name="question_answer_weather_higher">Höher</string>
+    <string name="question_answer_weather_lower">Niedriger</string>
+    <string name="question_answer_weather_equal">Gleich</string>
+    <string name="error_weather_unavailable">Der Wetterdienst ist nicht erreichbar. Versucht es gleich noch einmal.</string>
+    <string name="error_weather_missing_position">Für eine Wetterfrage wird euer Standort benötigt.</string>
+    <string name="error_weather_metric_unavailable">Dieser Wetterwert ist nicht verfügbar.</string>
+    <string name="error_weather_not_randomizable">Eine Wetterfrage kann nicht ausgetauscht werden.</string>
+    <string name="matching_coordinate_latitude">Breitengrad</string>
+    <string name="matching_coordinate_longitude">Längengrad</string>
+    <string name="feature_type_major_city">Großstadt</string>
+    <string name="custom_rule_expert_matching">Experten-Vergleichsfragen</string>
+    <string name="custom_rule_expert_matching_hint">Ergänzt gleicher Breitengrad, gleicher Längengrad und nächste Großstadt.</string>
+    <string name="question_matching_ask_latitude_north">Mein Breitengrad ist <xliff:g id="value">%1$s</xliff:g> Nord. Ist deiner derselbe?</string>
+    <string name="question_matching_ask_latitude_south">Mein Breitengrad ist <xliff:g id="value">%1$s</xliff:g> Süd. Ist deiner derselbe?</string>
+    <string name="question_matching_ask_longitude_east">Mein Längengrad ist <xliff:g id="value">%1$s</xliff:g> Ost. Ist deiner derselbe?</string>
+    <string name="question_matching_ask_longitude_west">Mein Längengrad ist <xliff:g id="value">%1$s</xliff:g> West. Ist deiner derselbe?</string>
+    <string name="question_matching_ask_no_name_major_city">Ist deine nächste Großstadt dieselbe wie meine?</string>
+    <string name="question_matching_ask_with_name_major_city">Meine nächste Großstadt ist <xliff:g id="name">%1$s</xliff:g>. Ist deine nächste Großstadt dieselbe?</string>
 </resources>

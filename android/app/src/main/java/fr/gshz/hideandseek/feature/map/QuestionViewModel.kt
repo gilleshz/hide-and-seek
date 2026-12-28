@@ -11,6 +11,7 @@ import fr.gshz.hideandseek.core.util.serverErrorArgs
 import fr.gshz.hideandseek.core.util.isSessionExpired
 import fr.gshz.hideandseek.core.util.serverErrorKey
 import fr.gshz.hideandseek.core.util.toErrorType
+import fr.gshz.hideandseek.domain.model.UsedOption
 import fr.gshz.hideandseek.domain.model.AskedQuestion
 import fr.gshz.hideandseek.domain.model.DeviceLocation
 import fr.gshz.hideandseek.domain.model.Edition
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -132,7 +134,24 @@ class QuestionViewModel @Inject constructor(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
-    val uiState: StateFlow<MapQuestionUiState> = combine(possibleArea, questions, simulationState) { pa, qs, sim ->
+    /** Refetched whenever a question appears or changes status while the sheet is open. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val usedOptions: StateFlow<List<UsedOption>> = combine(
+        simulationState.map { it != null },
+        questions.map { list -> list.map { it.uuid to it.status } },
+    ) { sheetOpen, statuses -> sheetOpen to statuses }
+        .distinctUntilChanged()
+        .mapLatest { (sheetOpen, _) ->
+            if (sheetOpen) fetchUsedOptions(questionSources.questionRepository, sessionEvents) else emptyList()
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    val uiState: StateFlow<MapQuestionUiState> = combine(
+        possibleArea,
+        questions,
+        simulationState,
+        usedOptions,
+    ) { pa, qs, sim, used ->
         MapQuestionUiState(
             possibleAreaGeoJson = pa?.possibleAreaGeoJson?.takeUnless(::isEmptyGeoJsonGeometry),
             exclusionGeoJson = pa?.exclusionGeoJson,
@@ -144,6 +163,7 @@ class QuestionViewModel @Inject constructor(
                     (q.revealedAt != null || q.status == QuestionStatus.Vetoed)
             },
             simulation = sim,
+            usedOptions = used,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), MapQuestionUiState())
 
@@ -191,7 +211,7 @@ class QuestionViewModel @Inject constructor(
         simulationState.update { prev ->
             SimulationState(
                 category = category,
-                mode = if (category == QuestionCategory.Photos) QuestionSheetMode.Ask
+                mode = if (!category.hasPreview) QuestionSheetMode.Ask
                     else prev?.mode ?: QuestionSheetMode.Ask,
                 availableTransitLines = selectedTransitLines,
             )
@@ -238,7 +258,7 @@ class QuestionViewModel @Inject constructor(
     }
 
     /**
-     * Radar, features and photos submit through this path; Thermometer submits through
+     * Radar, features, photos and weather submit through this path; Thermometer submits through
      * startThermometer/confirmThermometerArrival.
      */
     private fun askRealQuestion(state: SimulationState) {
@@ -292,6 +312,16 @@ class QuestionViewModel @Inject constructor(
             }
             QuestionCategory.Photos ->
                 askRealPhoto(state, session.roundUuid, session.playerUuid, questionSources.questionRepository)
+            QuestionCategory.Weather -> {
+                val metric = state.weatherMetric
+                val location = metric?.let { currentLocationOrNull() }
+                if (metric != null && location != null) {
+                    questionSources.questionRepository.askWeatherQuestion(
+                        session.roundUuid, session.playerUuid, metric, location.latitude, location.longitude,
+                    )
+                }
+                location != null
+            }
             else -> false
         }
 
@@ -481,6 +511,7 @@ class QuestionViewModel @Inject constructor(
                     featureType = snapshot.featureType,
                     hypotheticalFeatureId = snapshot.chosenFeatureId ?: nearestFeatureUuid(snapshot, seeker),
                     withinMeters = snapshot.withinMeters,
+                    coordinate = snapshot.coordinate?.wireValue,
                     hypotheticalAnswer = answer.wireValue,
                 ),
             )
@@ -592,6 +623,7 @@ data class MapQuestionUiState(
     val outstandingQuestion: AskedQuestion? = null,
     val askedQuestions: List<AskedQuestion> = emptyList(),
     val simulation: SimulationState? = null,
+    val usedOptions: List<UsedOption> = emptyList(),
 )
 
 private suspend fun askSimulatedFor(
@@ -768,14 +800,17 @@ private fun featureAskRequest(
             seaLevel = true,
             seekerAltitude = seekerAltitude,
         )
-    } else if (state.category == QuestionCategory.Matching && state.stationNameLengthSelected) {
+    } else if (
+        state.category == QuestionCategory.Matching && (state.stationNameLengthSelected || state.coordinate != null)
+    ) {
         FeatureAskRequest(
             roundUuid = roundUuid,
             askerPlayerUuid = playerUuid,
             category = QuestionCategory.Matching,
             seekerLat = seekerLat,
             seekerLng = seekerLng,
-            stationNameLength = true,
+            stationNameLength = state.stationNameLengthSelected,
+            coordinate = state.coordinate,
         )
     } else if (state.category == QuestionCategory.Matching && state.transitLineSelected) {
         state.selectedTransitLine?.let { line ->

@@ -11,7 +11,7 @@ import fr.gshz.hideandseek.domain.model.GtfsSourceState
 import fr.gshz.hideandseek.domain.model.JoinResult
 import fr.gshz.hideandseek.domain.model.LeaderboardEntry
 import fr.gshz.hideandseek.domain.model.Player
-import fr.gshz.hideandseek.domain.model.RulesVariant
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.Side
 import fr.gshz.hideandseek.domain.model.TeamResult
 import fr.gshz.hideandseek.domain.model.TransitCatalogSuggestion
@@ -67,7 +67,7 @@ class FakeGameRepository : GameRepository {
 
     var lastCreateSize: GameSize? = null
         private set
-    var lastCreateRulesVariant: RulesVariant? = null
+    var lastCreateCustomRules: Set<CustomRule>? = null
         private set
     var lastCreateAreas: List<AreaInfo>? = null
         private set
@@ -79,14 +79,14 @@ class FakeGameRepository : GameRepository {
         name: String,
         size: GameSize,
         edition: Edition,
-        rulesVariant: RulesVariant,
+        customRules: Set<CustomRule>,
         boundary: GameBoundary,
         areas: List<AreaInfo>?,
         selectedTransitLines: List<TransitLine>?,
         selectedGtfsLines: List<GtfsLineSelection>?,
     ): GameSummary {
         lastCreateSize = size
-        lastCreateRulesVariant = rulesVariant
+        lastCreateCustomRules = customRules
         lastCreateAreas = areas
         lastCreateTransitLines = selectedTransitLines
         return createGameResult.getOrThrow()

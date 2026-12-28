@@ -544,6 +544,101 @@ class MessageResolverTest {
             listOf("distance", "name"),
         ),
         Case("question.tentacles.ask.consulate", R.string.question_tentacles_ask_consulate, listOf("range")),
+        Case(
+            "question.photos.ask.nearest_street",
+            R.string.question_photos_ask_nearest_street,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.selfie_above",
+            R.string.question_photos_ask_selfie_above,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.selfie_front",
+            R.string.question_photos_ask_selfie_front,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.selfie_below",
+            R.string.question_photos_ask_selfie_below,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.three_trees",
+            R.string.question_photos_ask_three_trees,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.roundabout",
+            R.string.question_photos_ask_roundabout,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.coastline",
+            R.string.question_photos_ask_coastline,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.inland_water",
+            R.string.question_photos_ask_inland_water,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.three_buildings",
+            R.string.question_photos_ask_three_buildings,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.station_interior",
+            R.string.question_photos_ask_station_interior,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.sports_field",
+            R.string.question_photos_ask_sports_field,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.every_rail_stop",
+            R.string.question_photos_ask_every_rail_stop,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.widest_street_expert",
+            R.string.question_photos_ask_widest_street_expert,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.tallest_structure_in_sightline_expert",
+            R.string.question_photos_ask_tallest_structure_in_sightline_expert,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.building_visible_from_station_expert",
+            R.string.question_photos_ask_building_visible_from_station_expert,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.tallest_building_from_station_expert",
+            R.string.question_photos_ask_tallest_building_from_station_expert,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.train_platform_expert",
+            R.string.question_photos_ask_train_platform_expert,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.tallest_mountain_from_station_expert",
+            R.string.question_photos_ask_tallest_mountain_from_station_expert,
+            emptyList(),
+        ),
+        Case(
+            "question.photos.ask.random_location",
+            R.string.question_photos_ask_random_location,
+            listOf("distance", "bearing", "facing"),
+        ),
         Case("question.photos.ask.tree", R.string.question_photos_ask_tree, emptyList()),
         Case("question.photos.ask.sky", R.string.question_photos_ask_sky, emptyList()),
         Case("question.photos.ask.selfie", R.string.question_photos_ask_selfie, emptyList()),
@@ -711,7 +806,7 @@ class MessageResolverTest {
             orderedArgs(
                 "trap.detected",
                 mapOf("station" to "Flon", "seeker" to "Bob", "minutes" to "5", "speed" to "12"),
-                { seconds, _ -> seconds ?: "" },
+                durationText = { seconds, _ -> seconds ?: "" },
             ),
         )
 

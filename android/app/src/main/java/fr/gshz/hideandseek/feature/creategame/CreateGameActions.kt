@@ -1,5 +1,6 @@
 package fr.gshz.hideandseek.feature.creategame
 
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.Edition
 import fr.gshz.hideandseek.domain.model.GameSize
 import fr.gshz.hideandseek.domain.model.TransitCatalogSuggestion
@@ -9,7 +10,8 @@ data class CreateGameActions(
     val onNameChange: (String) -> Unit,
     val onSizeChange: (GameSize) -> Unit,
     val onEditionChange: (Edition) -> Unit,
-    val onCompactMapChange: (Boolean) -> Unit,
+    val onCustomRuleChange: (CustomRule, Boolean) -> Unit,
+    val onExpertModeChange: (Boolean) -> Unit,
     val onCreateClick: () -> Unit,
     val onAreaSearchQueryChange: (String) -> Unit = {},
     val onSearchAreasClick: () -> Unit = {},

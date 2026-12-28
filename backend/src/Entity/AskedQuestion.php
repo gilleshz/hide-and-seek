@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Enum\FeatureType;
+use App\Enum\MatchingCoordinate;
 use App\Enum\MeasuringResult;
 use App\Enum\PhotoTarget;
 use App\Enum\QuestionCategory;
 use App\Enum\QuestionStatus;
 use App\Enum\ThermometerResult;
+use App\Enum\WeatherMetric;
+use App\Enum\WeatherResult;
 use App\Repository\AskedQuestionRepository;
 use Doctrine\ORM\Mapping as ORM;
 use LongitudeOne\Spatial\PHP\Types\Geography\Point;
@@ -80,6 +83,23 @@ class AskedQuestion
     #[ORM\Column(name: 'photo_target', type: 'string', length: 40, enumType: PhotoTarget::class, nullable: true)]
     private ?PhotoTarget $photoTarget = null;
 
+    /** @var array{distanceMeters: int, bearing: string, facing: string}|null */
+    #[ORM\Column(name: 'random_target', type: 'json', nullable: true)]
+    private ?array $randomTarget = null;
+
+    #[ORM\Column(type: 'string', length: 16, enumType: WeatherMetric::class, nullable: true)]
+    private ?WeatherMetric $weatherMetric = null;
+
+    /** @var array{south: float, west: float, north: float, east: float, size: int, values: list<float>}|null */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $weatherSnapshot = null;
+
+    #[ORM\Column(type: 'integer', nullable: true)]
+    private ?int $weatherSeekerValue = null;
+
+    #[ORM\Column(type: 'string', length: 8, enumType: WeatherResult::class, nullable: true)]
+    private ?WeatherResult $weatherAnswer = null;
+
     #[ORM\Column(type: 'datetime_immutable')]
     private \DateTimeImmutable $askedAt;
 
@@ -112,6 +132,9 @@ class AskedQuestion
 
     #[ORM\Column(type: 'boolean', options: ['default' => false])]
     private bool $seaLevel = false;
+
+    #[ORM\Column(type: 'string', length: 16, nullable: true, enumType: MatchingCoordinate::class)]
+    private ?MatchingCoordinate $coordinate = null;
 
     #[ORM\Column(type: 'float', nullable: true)]
     private ?float $seekerAltitude = null;
@@ -323,6 +346,20 @@ class AskedQuestion
         return $this;
     }
 
+    /** @return array{distanceMeters: int, bearing: string, facing: string}|null */
+    public function getRandomTarget(): ?array
+    {
+        return $this->randomTarget;
+    }
+
+    /** @param array{distanceMeters: int, bearing: string, facing: string}|null $randomTarget */
+    public function setRandomTarget(?array $randomTarget): self
+    {
+        $this->randomTarget = $randomTarget;
+
+        return $this;
+    }
+
     public function getPhotoTarget(): ?PhotoTarget
     {
         return $this->photoTarget;
@@ -443,6 +480,18 @@ class AskedQuestion
         return $this;
     }
 
+    public function getCoordinate(): ?MatchingCoordinate
+    {
+        return $this->coordinate;
+    }
+
+    public function setCoordinate(?MatchingCoordinate $coordinate): self
+    {
+        $this->coordinate = $coordinate;
+
+        return $this;
+    }
+
     public function isSeaLevel(): bool
     {
         return $this->seaLevel;
@@ -470,5 +519,49 @@ class AskedQuestion
     public function getVersion(): int
     {
         return $this->version;
+    }
+
+    public function getWeatherMetric(): ?WeatherMetric
+    {
+        return $this->weatherMetric;
+    }
+
+    public function setWeatherMetric(?WeatherMetric $weatherMetric): self
+    {
+        $this->weatherMetric = $weatherMetric;
+
+        return $this;
+    }
+
+    /** @return array{south: float, west: float, north: float, east: float, size: int, values: list<float>}|null */
+    public function getWeatherSnapshot(): ?array
+    {
+        return $this->weatherSnapshot;
+    }
+
+    public function getWeatherSeekerValue(): ?int
+    {
+        return $this->weatherSeekerValue;
+    }
+
+    /** @param array{south: float, west: float, north: float, east: float, size: int, values: list<float>} $snapshot */
+    public function setWeatherReading(array $snapshot, int $seekerValue): self
+    {
+        $this->weatherSnapshot = $snapshot;
+        $this->weatherSeekerValue = $seekerValue;
+
+        return $this;
+    }
+
+    public function getWeatherAnswer(): ?WeatherResult
+    {
+        return $this->weatherAnswer;
+    }
+
+    public function setWeatherAnswer(?WeatherResult $weatherAnswer): self
+    {
+        $this->weatherAnswer = $weatherAnswer;
+
+        return $this;
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import fr.gshz.hideandseek.R
 import fr.gshz.hideandseek.core.ui.theme.AppTheme
 import fr.gshz.hideandseek.core.ui.theme.Spacing
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.GameSize
 import fr.gshz.hideandseek.domain.model.QuestionCategory
 
@@ -31,6 +32,7 @@ private val CATEGORY_ORDER = listOf(
     QuestionCategory.Matching,
     QuestionCategory.Tentacles,
     QuestionCategory.Photos,
+    QuestionCategory.Weather,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -40,14 +42,14 @@ fun QuestionCategoryChips(
     gameSize: GameSize,
     onSelect: (QuestionCategory) -> Unit,
     modifier: Modifier = Modifier,
+    customRules: Set<CustomRule> = emptySet(),
 ) {
     FlowRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        CATEGORY_ORDER.forEach { category ->
-            if (category == QuestionCategory.Tentacles && gameSize == GameSize.Small) return@forEach
+        availableCategories(gameSize, customRules).forEach { category ->
             QuestionCategoryChip(
                 category = category,
                 selected = category == selected,
@@ -55,6 +57,18 @@ fun QuestionCategoryChips(
             )
         }
     }
+}
+
+internal fun availableCategories(gameSize: GameSize, customRules: Set<CustomRule>): List<QuestionCategory> {
+    val removed = buildSet {
+        if (gameSize == GameSize.Small) add(QuestionCategory.Tentacles)
+        if (CustomRule.WeatherQuestions !in customRules) add(QuestionCategory.Weather)
+        if (CustomRule.ExpertCategories in customRules) {
+            add(QuestionCategory.Measuring)
+            add(QuestionCategory.Tentacles)
+        }
+    }
+    return CATEGORY_ORDER - removed
 }
 
 @Composable
@@ -101,6 +115,7 @@ private fun QuestionCategory.labelRes(): Int = when (this) {
     QuestionCategory.Matching -> R.string.question_category_matching
     QuestionCategory.Tentacles -> R.string.question_category_tentacles
     QuestionCategory.Photos -> R.string.question_category_photos
+    QuestionCategory.Weather -> R.string.question_category_weather
 }
 
 @Preview

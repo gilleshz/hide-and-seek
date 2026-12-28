@@ -7,4 +7,5 @@ val cardEconomy = mapOf(
     QuestionCategory.Measuring to (3 to 1),
     QuestionCategory.Tentacles to (4 to 2),
     QuestionCategory.Photos to (1 to 1),
+    QuestionCategory.Weather to (2 to 1),
 )

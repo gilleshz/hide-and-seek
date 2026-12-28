@@ -34,7 +34,7 @@ import fr.gshz.hideandseek.domain.model.GtfsSourceState
 import fr.gshz.hideandseek.domain.model.JoinResult
 import fr.gshz.hideandseek.domain.model.LeaderboardEntry
 import fr.gshz.hideandseek.domain.model.Player
-import fr.gshz.hideandseek.domain.model.RulesVariant
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.Side
 import fr.gshz.hideandseek.domain.model.TeamResult
 import fr.gshz.hideandseek.domain.model.TransitCatalogSuggestion
@@ -67,7 +67,7 @@ class GameRepositoryImpl @Inject constructor(
         name: String,
         size: GameSize,
         edition: Edition,
-        rulesVariant: RulesVariant,
+        customRules: Set<CustomRule>,
         boundary: GameBoundary,
         areas: List<AreaInfo>?,
         selectedTransitLines: List<TransitLine>?,
@@ -78,7 +78,7 @@ class GameRepositoryImpl @Inject constructor(
             name = name,
             size = size.wireValue,
             edition = edition.wireValue,
-            rulesVariant = rulesVariant.wireValue,
+            customRules = customRules.map { it.wireValue },
             boundarySwLat = boundary.swLat,
             boundarySwLng = boundary.swLng,
             boundaryNeLat = boundary.neLat,

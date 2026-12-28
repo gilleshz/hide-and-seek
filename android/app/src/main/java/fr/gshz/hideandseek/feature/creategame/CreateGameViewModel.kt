@@ -23,7 +23,7 @@ import fr.gshz.hideandseek.domain.model.GameSize
 import fr.gshz.hideandseek.domain.model.GameSummary
 import fr.gshz.hideandseek.domain.model.GtfsRealtimeProbe
 import fr.gshz.hideandseek.domain.model.GtfsRealtimeSelection
-import fr.gshz.hideandseek.domain.model.RulesVariant
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.TransitCatalogSuggestion
 import fr.gshz.hideandseek.domain.model.TransitLine
 import fr.gshz.hideandseek.domain.repository.AreaInfo
@@ -209,7 +209,9 @@ class CreateGameViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 size = value,
-                compactMap = it.compactMap && value == GameSize.Small,
+                customRules = it.customRules.filterTo(mutableSetOf()) { rule ->
+                    value == GameSize.Small || rule != CustomRule.CompactThermometer
+                },
                 useLineBoundary = it.useLineBoundary && value != GameSize.Large,
             )
         }
@@ -219,8 +221,22 @@ class CreateGameViewModel @Inject constructor(
         _uiState.update { it.copy(edition = value) }
     }
 
-    fun onCompactMapChange(checked: Boolean) {
-        _uiState.update { it.copy(compactMap = checked) }
+    fun onCustomRuleChange(rule: CustomRule, checked: Boolean) {
+        _uiState.update {
+            it.copy(customRules = if (checked) it.customRules + rule else it.customRules - rule)
+        }
+    }
+
+    fun onExpertModeChange(checked: Boolean) {
+        _uiState.update {
+            it.copy(
+                customRules = if (checked) {
+                    it.customRules + CustomRule.expertMode
+                } else {
+                    it.customRules - CustomRule.expertMode
+                },
+            )
+        }
     }
 
     fun createGame() {
@@ -254,17 +270,11 @@ class CreateGameViewModel @Inject constructor(
 
             val selectedGtfs = resolveGtfsSelections(state)
 
-            val rulesVariant = if (state.compactMap && state.size == GameSize.Small) {
-                RulesVariant.Compact
-            } else {
-                RulesVariant.Official
-            }
-
             val game = gameRepository.createGame(
                 state.name.trim(),
                 state.size,
                 state.edition,
-                rulesVariant = rulesVariant,
+                customRules = state.effectiveCustomRules,
                 areas = if (state.useLineBoundary && state.hasSelectedLines) {
                     emptyList()
                 } else {

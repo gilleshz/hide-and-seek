@@ -12,12 +12,13 @@ enum QuestionCategory: string
     case Measuring = 'measuring';
     case Tentacles = 'tentacles';
     case Photos = 'photos';
+    case Weather = 'weather';
 
     public function requiresFeature(): bool
     {
         return match ($this) {
             self::Matching, self::Measuring, self::Tentacles => true,
-            self::Radar, self::Thermometer, self::Photos => false,
+            self::Radar, self::Thermometer, self::Photos, self::Weather => false,
         };
     }
 }

@@ -38,7 +38,7 @@ final class GameApiTest extends ApiTestCase
         self::assertResponseStatusCodeSame(201);
         self::assertSame('Berlin', $created['name']);
         self::assertSame('L', $created['size']);
-        self::assertSame('official', $created['rulesVariant']);
+        self::assertSame([], $created['customRules']);
         self::assertSame(180, $created['defaultHidingPeriodMinutes']);
         self::assertIsString($created['uuid']);
         self::assertIsString($created['roundUuid']);
@@ -245,20 +245,20 @@ final class GameApiTest extends ApiTestCase
         $options = $this->headersWithToken($alice['token']);
         $options['headers']['Content-Type'] = 'application/merge-patch+json';
         $patched = $client->request('PATCH', "/api/games/{$uuid}", $options + [
-            'json' => ['name' => 'Nancy Est', 'size' => 'L', 'edition' => 'imperial', 'rulesVariant' => 'compact'],
+            'json' => ['name' => 'Nancy Est', 'size' => 'L', 'edition' => 'imperial', 'customRules' => ['compact_thermometer']],
         ])->toArray();
 
         self::assertResponseIsSuccessful();
         self::assertSame('Nancy Est', $patched['name']);
         self::assertSame('L', $patched['size']);
         self::assertSame('imperial', $patched['edition']);
-        self::assertSame('compact', $patched['rulesVariant']);
+        self::assertSame(['compact_thermometer'], $patched['customRules']);
         self::assertSame(180, $patched['defaultHidingPeriodMinutes']);
 
         $fetched = $client->request('GET', "/api/games/{$uuid}", self::AUTH)->toArray();
         self::assertSame('Nancy Est', $fetched['name']);
         self::assertSame('L', $fetched['size']);
-        self::assertSame('compact', $fetched['rulesVariant']);
+        self::assertSame(['compact_thermometer'], $fetched['customRules']);
     }
 
     #[Test]
@@ -267,7 +267,7 @@ final class GameApiTest extends ApiTestCase
         $client = static::createClient();
 
         $created = $client->request('POST', '/api/games', self::AUTH + [
-            'json' => ['name' => 'Metz', 'size' => 'S', 'edition' => 'metric', 'rulesVariant' => 'compact'],
+            'json' => ['name' => 'Metz', 'size' => 'S', 'edition' => 'metric', 'customRules' => ['compact_thermometer']],
         ])->toArray();
         $uuid = $created['uuid'];
         self::assertIsString($uuid);

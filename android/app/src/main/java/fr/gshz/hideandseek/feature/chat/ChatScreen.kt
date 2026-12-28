@@ -312,6 +312,7 @@ internal fun ChatContent(
         QuestionActionsDialog(
             questionUuid = questionUuid,
             showVeto = !uiState.isTravelingThermometer(questionUuid),
+            showRandomize = uiState.canRandomize(questionUuid),
             showCannotAnswer = uiState.isPhotoQuestion(questionUuid),
             onVetoClick = {
                 pendingPowerup = PendingPowerup(Powerup.Veto, it)
@@ -404,6 +405,7 @@ private fun dispatchSend(
 private fun QuestionActionsDialog(
     questionUuid: String,
     showVeto: Boolean,
+    showRandomize: Boolean,
     showCannotAnswer: Boolean,
     onVetoClick: (String) -> Unit,
     onRandomizeClick: (String) -> Unit,
@@ -426,8 +428,10 @@ private fun QuestionActionsDialog(
                         Text(stringResource(R.string.question_veto_button))
                     }
                 }
-                Button(onClick = { onRandomizeClick(questionUuid) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.question_randomize_button))
+                if (showRandomize) {
+                    Button(onClick = { onRandomizeClick(questionUuid) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.question_randomize_button))
+                    }
                 }
                 if (showCannotAnswer) {
                     SectionHeader(text = stringResource(R.string.question_answer_group_title))

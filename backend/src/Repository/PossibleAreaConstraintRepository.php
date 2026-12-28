@@ -12,6 +12,7 @@ use App\Entity\RoundMembership;
 use App\Enum\ConstraintMode;
 use App\Enum\ConstraintSource;
 use App\Enum\FeatureType;
+use App\Enum\MatchingCoordinate;
 use App\Exception\FunctionalException;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
@@ -514,6 +515,7 @@ class PossibleAreaConstraintRepository extends ServiceEntityRepository
         string $hypotheticalAnswer,
         ?string $hypotheticalFeatureId = null,
         ?int $withinMeters = null,
+        ?MatchingCoordinate $coordinate = null,
     ): array {
         $game = $round->getGame();
         $conn = $this->getEntityManager()->getConnection();
@@ -542,7 +544,12 @@ class PossibleAreaConstraintRepository extends ServiceEntityRepository
                 $seekerLng,
                 $hypotheticalAnswer,
             ),
-            'matching' => $this->buildMatchingCellGeoJson(
+            'matching' => $coordinate !== null ? $this->buildCoordinateBandGeoJson(
+                $game,
+                $coordinate,
+                new Point($seekerLng, $seekerLat),
+                $hypotheticalAnswer === 'same',
+            ) : $this->buildMatchingCellGeoJson(
                 $game,
                 FeatureType::from($featureType ?? ''),
                 $hypotheticalFeatureId ?? '',
@@ -1353,6 +1360,54 @@ class PossibleAreaConstraintRepository extends ServiceEntityRepository
         }
 
         $this->insertConstraintFromGeoJson($round, $geoJson, $label, $labelKey, $labelArgs);
+    }
+
+    /**
+     * @param array<string, string|int>|null $labelArgs
+     */
+    public function insertCoordinateConstraint(
+        Round $round,
+        MatchingCoordinate $coordinate,
+        Point $seeker,
+        bool $isSame,
+        string $label,
+        ?string $labelKey = null,
+        ?array $labelArgs = null,
+    ): void {
+        $geoJson = $this->buildCoordinateBandGeoJson($round->getGame(), $coordinate, $seeker, $isSame);
+        if ($geoJson === '') {
+            return;
+        }
+
+        $this->insertConstraintFromGeoJson($round, $geoJson, $label, $labelKey, $labelArgs);
+    }
+
+    /** The kept part of the game envelope: the seeker's degree band, or everything outside it. */
+    private function buildCoordinateBandGeoJson(
+        Game $game,
+        MatchingCoordinate $coordinate,
+        Point $seeker,
+        bool $isSame,
+    ): string {
+        $env = $this->envelopeCorners($game, $seeker);
+        [$low, $high] = MatchingCoordinate::band(
+            $coordinate->of($seeker->getLatitude(), $seeker->getLongitude()),
+            $game->getSize(),
+        );
+        $band = $coordinate === MatchingCoordinate::Latitude
+            ? ['bandWest' => $env['swLng'], 'bandSouth' => $low, 'bandEast' => $env['neLng'], 'bandNorth' => $high]
+            : ['bandWest' => $low, 'bandSouth' => $env['swLat'], 'bandEast' => $high, 'bandNorth' => $env['neLat']];
+        $operation = $isSame ? 'ST_Intersection' : 'ST_Difference';
+        $sql = <<<SQL
+            SELECT CASE WHEN ST_IsEmpty(g) THEN NULL ELSE ST_AsGeoJSON(g) END
+            FROM (SELECT $operation(
+                ST_MakeEnvelope(:swLng, :swLat, :neLng, :neLat, 4326),
+                ST_MakeEnvelope(:bandWest, :bandSouth, :bandEast, :bandNorth, 4326)
+            ) AS g) AS kept
+        SQL;
+        $geoJson = $this->getEntityManager()->getConnection()->fetchOne($sql, $env + $band);
+
+        return is_string($geoJson) ? $geoJson : '';
     }
 
     /**

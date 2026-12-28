@@ -20,8 +20,10 @@ data class AskQuestionRequest(
     val transitLineOsmId: String? = null,
     val transitLineOsmType: String? = null,
     val stationNameLength: Boolean? = null,
+    val coordinate: String? = null,
     val seaLevel: Boolean? = null,
     val seekerAltitude: Double? = null,
+    val weatherMetric: String? = null,
 )
 
 @Serializable
@@ -33,6 +35,9 @@ data class CompleteThermometerRequest(
     val endLat: Double,
     val endLng: Double,
 )
+
+@Serializable
+data class RandomTargetDto(val distanceMeters: Int, val bearing: String, val facing: String)
 
 @Serializable
 data class AskedQuestionDto(
@@ -53,6 +58,8 @@ data class AskedQuestionDto(
     val endLat: Double? = null,
     val endLng: Double? = null,
     val photoTarget: String? = null,
+    val randomTarget: RandomTargetDto? = null,
+    val weatherMetric: String? = null,
     val radarAnswer: Boolean? = null,
     val thermometerAnswer: String? = null,
     val matchingAnswer: Boolean? = null,

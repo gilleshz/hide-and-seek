@@ -16,6 +16,7 @@ use App\Entity\PlayerLocation;
 use App\Entity\Round;
 use App\Entity\RoundMembership;
 use App\Enum\ChatMessageType;
+use App\Enum\CustomRule;
 use App\Enum\Edition;
 use App\Enum\FeatureType;
 use App\Enum\GameSize;
@@ -24,7 +25,6 @@ use App\Enum\PhotoTarget;
 use App\Enum\QuestionCategory;
 use App\Enum\QuestionStatus;
 use App\Enum\RoundStatus;
-use App\Enum\RulesVariant;
 use App\Enum\Side;
 use App\Enum\ThermometerResult;
 use App\Exception\FunctionalException;
@@ -36,14 +36,18 @@ use App\Repository\GameTransitStationRepository;
 use App\Repository\HidingZoneRepository;
 use App\Repository\PlayerLocationRepository;
 use App\Repository\RoundMembershipRepository;
+use App\RoundTiming;
 use App\Service\ChatService;
 use App\Service\MercureJwtService;
+use App\Service\OutboundHttpFetcher;
+use App\Service\OutboundUrlGuard;
 use App\Service\OverpassService;
 use App\Service\PossibleAreaService;
 use App\Service\QuestionMessageFormatter;
 use App\Service\QuestionService;
 use App\Service\RoundClock;
 use App\Service\TransitLineResolver;
+use App\Service\WeatherService;
 use App\Storage\ImageStorageInterface;
 use App\Tests\Fake\FakeMercureHub;
 use App\Tests\Support\IdentityFactory;
@@ -54,6 +58,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
+use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 #[CoversClass(QuestionService::class)]
@@ -713,7 +719,7 @@ final class QuestionServiceTest extends TestCase
     #[Test]
     public function aCompactGameAcceptsATwoKilometerThermometer(): void
     {
-        $game = new Game('Metz', GameSize::Small, Edition::Metric, RulesVariant::Compact);
+        $game = new Game('Metz', GameSize::Small, Edition::Metric, [CustomRule::CompactThermometer]);
         $round = $this->seekingRound($game);
         $asker = new Player($game, IdentityFactory::create('Bob', 'test-password'));
 
@@ -742,7 +748,7 @@ final class QuestionServiceTest extends TestCase
     #[Test]
     public function aCompactGameRefusesTheFiveKilometerThermometer(): void
     {
-        $game = new Game('Metz', GameSize::Small, Edition::Metric, RulesVariant::Compact);
+        $game = new Game('Metz', GameSize::Small, Edition::Metric, [CustomRule::CompactThermometer]);
         $round = $this->seekingRound($game);
         $asker = new Player($game, IdentityFactory::create('Bob', 'test-password'));
 
@@ -1424,6 +1430,52 @@ final class QuestionServiceTest extends TestCase
     }
 
     #[Test]
+    public function randomizingIntoARandomLocationRollsATargetAndKeepsThePhotoWindow(): void
+    {
+        $game = new Game('Berlin', GameSize::Small, Edition::Metric, [CustomRule::RandomPhoto]);
+        $round = $this->seekingRound($game);
+        $hider = new Player($game, IdentityFactory::create('Alice', 'test-password'));
+        $seeker = new Player($game, IdentityFactory::create('Bob', 'test-password'));
+        $original = $this->photoQuestion($round, $seeker);
+
+        // Every other Small option has been asked, so only the random location is left.
+        $history = [$original];
+        foreach (
+            [
+                PhotoTarget::Sky, PhotoTarget::Selfie, PhotoTarget::WidestStreet,
+                PhotoTarget::TallestStructureInSightline, PhotoTarget::BuildingVisibleFromStation,
+            ] as $target
+        ) {
+            $history[] = $this->photoQuestion($round, $seeker)->setPhotoTarget($target);
+        }
+
+        $memberships = $this->createStub(RoundMembershipRepository::class);
+        $memberships->method('findOneByRoundAndPlayer')->willReturn(new RoundMembership($round, $hider, Side::Hider));
+        $askedQuestions = $this->askedQuestionsStub();
+        $askedQuestions->method('findByRoundAndCategory')->willReturn($history);
+
+        $messages = [];
+        $replacement = $this->service(
+            $memberships,
+            $askedQuestions,
+            $this->createStub(PlayerLocationRepository::class),
+            $this->chatCapturing($messages),
+        )->randomize($original, $hider, $this->uploadedPhoto());
+
+        self::assertSame(PhotoTarget::RandomLocation, $replacement->getPhotoTarget());
+        $random = $replacement->getRandomTarget();
+        self::assertNotNull($random);
+        self::assertLessThanOrEqual(
+            RoundTiming::defaultRadiusMeters(GameSize::Small, Edition::Metric),
+            $random['distanceMeters'],
+        );
+        self::assertSame(
+            RoundTiming::photoAnswerWindowMinutes(GameSize::Small),
+            (int) round(($replacement->getRevealDeadlineAt()?->getTimestamp() - time()) / 60),
+        );
+    }
+
+    #[Test]
     public function randomizingATravelingThermometerYieldsATravelingReplacement(): void
     {
         $game = new Game('Berlin', GameSize::Small, Edition::Metric);
@@ -2018,6 +2070,10 @@ final class QuestionServiceTest extends TestCase
             $imageStorage,
             new RoundClock(),
             $entityManager,
+            new WeatherService(
+                new OutboundHttpFetcher(new MockHttpClient(), new OutboundUrlGuard(), new NullLogger()),
+                new NullLogger(),
+            ),
         );
     }
 

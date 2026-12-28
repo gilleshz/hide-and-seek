@@ -17,6 +17,7 @@ import fr.gshz.hideandseek.core.util.serverErrorArgs
 import fr.gshz.hideandseek.core.util.serverErrorKey
 import fr.gshz.hideandseek.core.util.toErrorType
 import fr.gshz.hideandseek.data.ImageSaver
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.AskedQuestion
 import fr.gshz.hideandseek.domain.model.ChatMessage
 import fr.gshz.hideandseek.domain.model.DeviceLocation
@@ -65,7 +66,7 @@ class ChatViewModel @Inject constructor(
     private val sendInteraction = MutableStateFlow(SendInteraction())
 
     private val side = MutableStateFlow<Side?>(null)
-    private val edition = MutableStateFlow(Edition.Metric)
+    private val gameRules = MutableStateFlow(GameRules())
     private val questionsByUuid = MutableStateFlow<Map<String, AskedQuestion>>(emptyMap())
     private val selfLocation = MutableStateFlow<DeviceLocation?>(null)
     private val questionActions = MutableStateFlow(QuestionActionInteraction())
@@ -89,9 +90,9 @@ class ChatViewModel @Inject constructor(
     }
 
     private val questionState = combine(
-        side, edition, questionsByUuid, selfLocation, questionActions,
-    ) { sideValue, editionValue, questions, location, actions ->
-        QuestionJoinState(sideValue, editionValue, questions, location, actions)
+        side, gameRules, questionsByUuid, selfLocation, questionActions,
+    ) { sideValue, rules, questions, location, actions ->
+        QuestionJoinState(sideValue, rules, questions, location, actions)
     }
 
     private val receiptState = combine(
@@ -120,7 +121,8 @@ class ChatViewModel @Inject constructor(
             isSending = send.isSending,
             sendError = send.error,
             side = question.side,
-            edition = question.edition,
+            edition = question.rules.edition,
+            customRules = question.rules.customRules,
             questionsByUuid = question.questions,
             selfLocation = question.location,
             isRevealing = question.actions.isRevealing,
@@ -485,7 +487,7 @@ class ChatViewModel @Inject constructor(
                 block = {
                     val game = gameStateCache.getGameSummary(gameUuid)
                     gameName.value = game.name
-                    edition.value = game.edition
+                    gameRules.value = GameRules(game.edition, game.customRules)
                     roster.value = gameStateCache.getRoster(gameUuid).associateBy { it.uuid }
                 },
                 logMessage = "Failed to load game info for chat",
@@ -558,9 +560,14 @@ class ChatViewModel @Inject constructor(
         val info: MessageInfoState?,
     )
 
+    private data class GameRules(
+        val edition: Edition = Edition.Metric,
+        val customRules: Set<CustomRule> = emptySet(),
+    )
+
     private data class QuestionJoinState(
         val side: Side?,
-        val edition: Edition,
+        val rules: GameRules,
         val questions: Map<String, AskedQuestion>,
         val location: DeviceLocation?,
         val actions: QuestionActionInteraction,

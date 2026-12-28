@@ -14,5 +14,6 @@ data class QuestionPreviewRequest(
     val featureType: String? = null,
     val hypotheticalFeatureId: String? = null,
     val withinMeters: Int? = null,
+    val coordinate: String? = null,
     val hypotheticalAnswer: String,
 )

@@ -70,6 +70,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.gshz.hideandseek.R
 import fr.gshz.hideandseek.core.location.LocationTrackingService
 import fr.gshz.hideandseek.core.ui.CollapsibleSection
+import fr.gshz.hideandseek.core.ui.hintRes
+import fr.gshz.hideandseek.core.ui.titleRes
 import fr.gshz.hideandseek.core.ui.ErrorText
 import fr.gshz.hideandseek.core.ui.QrCode
 import fr.gshz.hideandseek.core.ui.RoleBadge
@@ -79,7 +81,7 @@ import fr.gshz.hideandseek.core.ui.theme.Spacing
 import fr.gshz.hideandseek.domain.model.Edition
 import fr.gshz.hideandseek.domain.model.LeaderboardEntry
 import fr.gshz.hideandseek.domain.model.Player
-import fr.gshz.hideandseek.domain.model.RulesVariant
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.Side
 
 @Suppress("LongMethod", "CyclomaticComplexMethod")
@@ -392,7 +394,7 @@ internal fun LobbyContent(
                 )
             }
 
-            CustomRulesDisclosure(variant = uiState.gameVariant, edition = uiState.gameEdition)
+            CustomRulesDisclosure(rules = uiState.customRules, edition = uiState.gameEdition)
 
             if (uiState.hasLeaderboard) {
                 LeaderboardSection(entries = uiState.leaderboard)
@@ -590,30 +592,28 @@ private fun DeleteGameDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 
 @Composable
 private fun CustomRulesDisclosure(
-    variant: RulesVariant?,
+    rules: Set<CustomRule>,
     edition: Edition?,
     modifier: Modifier = Modifier,
 ) {
-    if (variant != RulesVariant.Compact) return
+    if (rules.isEmpty()) return
 
     var expanded by rememberSaveable { mutableStateOf(false) }
     CollapsibleSection(
         text = stringResource(R.string.custom_rules_title),
-        summary = pluralStringResource(R.plurals.custom_rules_active_count, 1, 1),
+        summary = pluralStringResource(R.plurals.custom_rules_active_count, rules.size, rules.size),
         expanded = expanded,
         onToggle = { expanded = !expanded },
         modifier = modifier.fillMaxWidth(),
     ) {
-        Text(
-            text = stringResource(
-                if (edition == Edition.Imperial) {
-                    R.string.custom_rule_smaller_thermometer_summary_imperial
-                } else {
-                    R.string.custom_rule_smaller_thermometer_summary_metric
-                },
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        rules.sorted().forEach { rule ->
+            Text(text = stringResource(rule.titleRes()), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = stringResource(rule.hintRes(edition)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

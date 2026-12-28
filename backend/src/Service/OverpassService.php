@@ -67,6 +67,7 @@ readonly class OverpassService
             'canal' => FeatureType::BodyOfWater,
         ],
         'healthcare' => ['hospital' => FeatureType::Hospital],
+        'place' => ['city' => FeatureType::MajorCity],
     ];
 
     /**
@@ -116,6 +117,7 @@ readonly class OverpassService
             ['way', 'office', 'diplomatic'],
         ],
         FeatureType::Mountain->value => [['node', 'natural', 'peak']],
+        FeatureType::MajorCity->value => [['node', 'place', 'city']],
         FeatureType::CommercialAirport->value => [
             ['node', 'aeroway', 'aerodrome', ['iata' => '']],
             ['way', 'aeroway', 'aerodrome', ['iata' => '']],

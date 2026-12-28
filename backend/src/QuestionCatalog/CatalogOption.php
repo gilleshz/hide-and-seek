@@ -7,7 +7,9 @@ namespace App\QuestionCatalog;
 use App\Enum\Edition;
 use App\Enum\FeatureType;
 use App\Enum\GameSize;
+use App\Enum\MatchingCoordinate;
 use App\Enum\PhotoTarget;
+use App\Enum\WeatherMetric;
 
 final readonly class CatalogOption
 {
@@ -22,12 +24,16 @@ final readonly class CatalogOption
         public bool $transitLine = false,
         public bool $stationNameLength = false,
         public bool $seaLevel = false,
+        public ?GameSize $maxSize = null,
+        public ?WeatherMetric $weatherMetric = null,
+        public ?MatchingCoordinate $coordinate = null,
     ) {
     }
 
     public function availableInSize(GameSize $size): bool
     {
-        return $size->ordinal() >= $this->minSize->ordinal();
+        return $size->ordinal() >= $this->minSize->ordinal()
+            && ($this->maxSize === null || $size->ordinal() <= $this->maxSize->ordinal());
     }
 
     public function availableInEdition(Edition $edition): bool

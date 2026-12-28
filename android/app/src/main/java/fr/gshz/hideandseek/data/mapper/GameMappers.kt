@@ -15,7 +15,7 @@ import fr.gshz.hideandseek.domain.model.GameSize
 import fr.gshz.hideandseek.domain.model.GameSummary
 import fr.gshz.hideandseek.domain.model.JoinResult
 import fr.gshz.hideandseek.domain.model.Player
-import fr.gshz.hideandseek.domain.model.RulesVariant
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.Side
 import fr.gshz.hideandseek.domain.model.TeamResult
 import fr.gshz.hideandseek.domain.model.TokenRefresh
@@ -38,7 +38,7 @@ fun GameDto.toDomain() = GameSummary(
     selectedTransitLines = selectedTransitLines.map { it.toTransitLine() } +
         selectedGtfsLines.map { it.toTransitLine() },
     hasGtfsLines = selectedGtfsLines.isNotEmpty(),
-    rulesVariant = RulesVariant.fromWireValue(rulesVariant),
+    customRules = CustomRule.fromWireValues(customRules),
 )
 
 fun GtfsLineDto.toTransitLine() = TransitLine(

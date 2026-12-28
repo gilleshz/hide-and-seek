@@ -53,6 +53,7 @@ enum class FeatureType(
     AmusementPark("amusement_park", R.string.feature_type_amusement_park),
     GolfCourse("golf_course", R.string.feature_type_golf_course),
     Consulate("consulate", R.string.feature_type_consulate),
+    MajorCity("major_city", R.string.feature_type_major_city),
     ;
 
     companion object {

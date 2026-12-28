@@ -71,9 +71,11 @@ import fr.gshz.hideandseek.core.ui.ProfileAvatar
 import fr.gshz.hideandseek.core.ui.formatDistance
 import fr.gshz.hideandseek.core.ui.theme.Spacing
 import fr.gshz.hideandseek.core.ui.theme.extendedColors
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.AskedQuestion
 import fr.gshz.hideandseek.domain.model.ChatMessage
 import fr.gshz.hideandseek.domain.model.QuestionCategory
+import fr.gshz.hideandseek.feature.question.earnsDoubleReward
 import fr.gshz.hideandseek.feature.question.questionCardsText
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -291,7 +293,7 @@ private fun QuestionSubtexts(
     val question = uiState.joinedQuestion(message)
     question?.transitLineLabel?.let { SubtextLine(stringResource(R.string.chat_transit_line, it)) }
     if (question?.revealedAt != null) {
-        CardsLine(question.category, question.repeatCount)
+        CardsLine(question, uiState.customRules)
         return
     }
     if (pending) {
@@ -299,6 +301,9 @@ private fun QuestionSubtexts(
     }
     if (uiState.isHider && question != null) {
         SeekerDistanceLine(message, uiState, question)
+        if (pending && question.randomTarget != null) {
+            SubtextLine(stringResource(R.string.chat_random_target_hint))
+        }
     }
 }
 
@@ -329,8 +334,9 @@ private fun SeekerDistanceLine(message: ChatMessage, uiState: ChatUiState, quest
 }
 
 @Composable
-private fun CardsLine(category: QuestionCategory, repeatCount: Int = 1) {
-    SubtextLine(questionCardsText(category, repeatCount))
+private fun CardsLine(question: AskedQuestion, customRules: Set<CustomRule>) {
+    val doubled = question.earnsDoubleReward(customRules)
+    SubtextLine(questionCardsText(question.category, question.repeatCount, doubled))
 }
 
 /**

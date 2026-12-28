@@ -84,6 +84,7 @@ class MapTestFixture(
     fun setUp() {
         coEvery { connectionStore.current() } returns null
         coEvery { questionRepository.listQuestions(any()) } returns emptyList()
+        coEvery { questionRepository.listUsedOptions(any()) } returns emptyList()
         coEvery { clientConfigRepository.getClientConfig(any()) } returns
             ClientConfig(null, null, null, false, emptyList())
         every { traceUri.toString() } returns TRACE_IMAGE_URI

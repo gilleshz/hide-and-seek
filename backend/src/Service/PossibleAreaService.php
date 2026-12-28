@@ -111,6 +111,7 @@ readonly class PossibleAreaService
             QuestionCategory::Measuring => $this->computeMeasuringConstraint($question),
             QuestionCategory::Tentacles => $this->computeTentaclesConstraint($question, $hiderPoint),
             QuestionCategory::Photos => null, // manual photo-into-chat, no geometry constraint
+            QuestionCategory::Weather => null, // no map shading yet
         };
 
         $round = $question->getRound();
@@ -178,6 +179,11 @@ readonly class PossibleAreaService
 
     private function computeMatchingConstraint(AskedQuestion $question): void
     {
+        if ($question->getCoordinate() !== null) {
+            $this->computeCoordinateConstraint($question);
+
+            return;
+        }
         // The answer is about the hider's station, not their body, so no region follows from it.
         if ($question->getTransitLineUuid() !== null) {
             return;
@@ -219,6 +225,27 @@ readonly class PossibleAreaService
                 labelArgs: $labelArgs,
             );
         }
+    }
+
+    private function computeCoordinateConstraint(AskedQuestion $question): void
+    {
+        $answer = $question->getMatchingAnswer();
+        $coordinate = $question->getCoordinate();
+        $seeker = $question->getSeekerPoint();
+        if ($answer === null || $coordinate === null || $seeker === null) {
+            return;
+        }
+
+        $result = $answer ? 'same' : 'different';
+        $this->constraints->insertCoordinateConstraint(
+            round: $question->getRound(),
+            coordinate: $coordinate,
+            seeker: $seeker,
+            isSame: $answer,
+            label: sprintf('Matching (%s): %s', $coordinate->value, $result),
+            labelKey: 'constraint.matching',
+            labelArgs: ['feature' => $coordinate->value, 'result' => $result],
+        );
     }
 
     private function computeStationNameLengthConstraint(AskedQuestion $question): void

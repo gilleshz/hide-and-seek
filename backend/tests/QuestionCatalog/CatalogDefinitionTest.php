@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\QuestionCatalog;
 
+use App\Enum\CustomRule;
 use App\Enum\Edition;
 use App\Enum\FeatureType;
 use App\Enum\GameSize;
 use App\Enum\QuestionCategory;
-use App\Enum\RulesVariant;
 use App\QuestionCatalog\CatalogCategory;
 use App\QuestionCatalog\CatalogDefinition;
 use App\QuestionCatalog\CatalogOption;
@@ -113,11 +113,11 @@ final class CatalogDefinitionTest extends TestCase
     {
         self::assertSame(
             ['1 km', '2 km'],
-            self::thermometerLabels(GameSize::Small, Edition::Metric, RulesVariant::Compact),
+            self::thermometerLabels(GameSize::Small, Edition::Metric, [CustomRule::CompactThermometer]),
         );
         self::assertSame(
             ['½ mi', '1 mi'],
-            self::thermometerLabels(GameSize::Small, Edition::Imperial, RulesVariant::Compact),
+            self::thermometerLabels(GameSize::Small, Edition::Imperial, [CustomRule::CompactThermometer]),
         );
     }
 
@@ -126,24 +126,82 @@ final class CatalogDefinitionTest extends TestCase
     {
         self::assertSame(
             ['1 km', '5 km'],
-            self::thermometerLabels(GameSize::Small, Edition::Metric, RulesVariant::Official),
+            self::thermometerLabels(GameSize::Small, Edition::Metric, []),
         );
         self::assertSame(
             ['½ mi', '3 mi'],
-            self::thermometerLabels(GameSize::Small, Edition::Imperial, RulesVariant::Official),
+            self::thermometerLabels(GameSize::Small, Edition::Imperial, []),
         );
     }
 
-    /** @return list<string> */
-    private static function thermometerLabels(GameSize $size, Edition $edition, RulesVariant $rulesVariant): array
+    #[Test]
+    public function expertDistancesReplaceBothLaddersPerSize(): void
     {
-        foreach (CatalogDefinition::forGame($size, $edition, $rulesVariant) as $category) {
+        $rules = [CustomRule::ExpertDistances, CustomRule::CompactThermometer];
+        $labels = static function (GameSize $size, QuestionCategory $key) use ($rules): array {
+            $categories = CatalogDefinition::forGame($size, Edition::Imperial, $rules);
+            foreach ($categories as $category) {
+                if ($category->key === $key) {
+                    return array_column($category->options, 'label');
+                }
+            }
+
+            return [];
+        };
+
+        self::assertSame(['2 mi', '5 mi'], $labels(GameSize::Small, QuestionCategory::Thermometer));
+        self::assertSame(['5 mi', '10 mi'], $labels(GameSize::Medium, QuestionCategory::Thermometer));
+        self::assertSame(['25 mi', '50 mi'], $labels(GameSize::Large, QuestionCategory::Thermometer));
+        self::assertSame(['¼ mi', '½ mi', '1 mi', '3 mi', '5 mi'], $labels(GameSize::Medium, QuestionCategory::Radar));
+        self::assertSame(['¼ mi', '5 mi', '10 mi', '25 mi', '50 mi'], $labels(GameSize::Large, QuestionCategory::Radar));
+    }
+
+    #[Test]
+    public function expertCategoriesRemoveMeasuringAndTentacles(): void
+    {
+        $keys = array_column(CatalogDefinition::all([CustomRule::ExpertCategories]), 'key');
+
+        self::assertSame(
+            [QuestionCategory::Radar, QuestionCategory::Thermometer, QuestionCategory::Matching, QuestionCategory::Photos],
+            $keys,
+        );
+    }
+
+    /**
+     * @param list<CustomRule> $rules
+     *
+     * @return list<string>
+     */
+    private static function thermometerLabels(GameSize $size, Edition $edition, array $rules): array
+    {
+        foreach (CatalogDefinition::forGame($size, $edition, $rules) as $category) {
             if ($category->key === QuestionCategory::Thermometer) {
                 return array_map(static fn (CatalogOption $option): string => $option->label, $category->options);
             }
         }
 
         self::fail('No thermometer category.');
+    }
+
+    #[Test]
+    public function theExpertPhotoListGrowsWithTheGameSizeAndRandomPhotoIsItsOwnRule(): void
+    {
+        $count = static function (GameSize $size, CustomRule ...$rules): int {
+            foreach (CatalogDefinition::forGame($size, Edition::Metric, array_values($rules)) as $category) {
+                if ($category->key === QuestionCategory::Photos) {
+                    return count($category->options);
+                }
+            }
+
+            return 0;
+        };
+
+        self::assertSame(8, $count(GameSize::Small, CustomRule::ExpertPhotos));
+        self::assertSame(14, $count(GameSize::Medium, CustomRule::ExpertPhotos));
+        self::assertSame(18, $count(GameSize::Large, CustomRule::ExpertPhotos));
+        $both = [CustomRule::ExpertPhotos, CustomRule::RandomPhoto];
+        self::assertSame(19, $count(GameSize::Large, ...$both));
+        self::assertSame($count(GameSize::Small) + 1, $count(GameSize::Small, CustomRule::RandomPhoto));
     }
 
     /** @return list<FeatureType> */

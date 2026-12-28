@@ -50,6 +50,19 @@ enum class PhotoTarget(
         GameSize.Large,
     ),
     FiveBuildings("five_buildings", R.string.photo_target_five_buildings, GameSize.Large),
+    NearestStreet("nearest_street", R.string.photo_target_nearest_street, GameSize.Small),
+    SelfieAbove("selfie_above", R.string.photo_target_selfie_above, GameSize.Small),
+    SelfieFront("selfie_front", R.string.photo_target_selfie_front, GameSize.Small),
+    SelfieBelow("selfie_below", R.string.photo_target_selfie_below, GameSize.Small),
+    ThreeTrees("three_trees", R.string.photo_target_three_trees, GameSize.Small),
+    Roundabout("roundabout", R.string.photo_target_roundabout, GameSize.Medium),
+    Coastline("coastline", R.string.photo_target_coastline, GameSize.Medium),
+    InlandWater("inland_water", R.string.photo_target_inland_water, GameSize.Medium),
+    ThreeBuildings("three_buildings", R.string.photo_target_three_buildings, GameSize.Medium),
+    StationInterior("station_interior", R.string.photo_target_station_interior, GameSize.Large),
+    SportsField("sports_field", R.string.photo_target_sports_field, GameSize.Large),
+    EveryRailStop("every_rail_stop", R.string.photo_target_every_rail_stop, GameSize.Large),
+    RandomLocation("random_location", R.string.photo_target_random_location, GameSize.Small),
     ;
 
     val isTraceable: Boolean get() = this == TraceNearestStreet || this == StreetsTraced
@@ -57,7 +70,8 @@ enum class PhotoTarget(
     fun isAvailableFor(size: GameSize): Boolean = size.ordinal >= minimumSize.ordinal
 
     @StringRes
-    fun labelRes(edition: Edition): Int = when (this) {
+    fun labelRes(edition: Edition, expert: Boolean = false): Int = when (this) {
+        TrainPlatform -> if (expert) R.string.photo_target_station_platform else defaultLabelRes
         StreetsTraced -> when (edition) {
             Edition.Metric -> R.string.photo_target_streets_traced_metric
             Edition.Imperial -> R.string.photo_target_streets_traced_imperial
@@ -67,5 +81,27 @@ enum class PhotoTarget(
 
     companion object {
         fun fromWireValue(value: String): PhotoTarget? = entries.firstOrNull { it.wireValue == value }
+
+        /** The options the server offers for this size and these rules, in picker order. */
+        fun listFor(size: GameSize, rules: Set<CustomRule>): List<PhotoTarget> {
+            val base = if (CustomRule.ExpertPhotos in rules) {
+                expertList.filter { (_, minimum) -> size.ordinal >= minimum.ordinal }.map { it.first }
+            } else {
+                entries.filter { it.ordinal <= FiveBuildings.ordinal && it.isAvailableFor(size) }
+            }
+            return if (CustomRule.RandomPhoto in rules) base + RandomLocation else base
+        }
+
+        /** Shared targets can open at another size in the Expert list, hence their own sizes here. */
+        private val expertList: List<Pair<PhotoTarget, GameSize>> by lazy {
+            listOf(
+                NearestStreet, SelfieAbove, SelfieFront, SelfieBelow, ThreeTrees,
+                TallestStructureInSightline, TallestBuildingVisibleFromStation, BuildingVisibleFromStation,
+            ).map { it to GameSize.Small } +
+                listOf(WidestStreet, TrainPlatform, Roundabout, Coastline, InlandWater, ThreeBuildings)
+                    .map { it to GameSize.Medium } +
+                listOf(StationInterior, SportsField, EveryRailStop, TallestMountainVisibleFromStation)
+                    .map { it to GameSize.Large }
+        }
     }
 }

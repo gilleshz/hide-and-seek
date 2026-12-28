@@ -31,6 +31,7 @@ enum FeatureType: string
     case AmusementPark = 'amusement_park';
     case GolfCourse = 'golf_course';
     case Consulate = 'consulate';
+    case MajorCity = 'major_city';
 
     public function label(): string
     {
@@ -60,6 +61,7 @@ enum FeatureType: string
             self::AmusementPark => 'amusement park',
             self::GolfCourse => 'golf course',
             self::Consulate => 'consulate',
+            self::MajorCity => 'major city',
         };
     }
 

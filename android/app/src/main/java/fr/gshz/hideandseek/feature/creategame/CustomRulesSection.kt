@@ -22,22 +22,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import fr.gshz.hideandseek.R
 import fr.gshz.hideandseek.core.ui.CollapsibleSection
+import fr.gshz.hideandseek.core.ui.hintRes
 import fr.gshz.hideandseek.core.ui.theme.Spacing
-import fr.gshz.hideandseek.domain.model.Edition
+import fr.gshz.hideandseek.core.ui.titleRes
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.GameSize
 
 @Composable
 internal fun CustomRulesSection(uiState: CreateGameUiState, actions: CreateGameActions) {
-    if (uiState.size != GameSize.Small) return
-
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val activeCount = if (uiState.compactMap) 1 else 0
+    val active = uiState.effectiveCustomRules
     CollapsibleSection(
         text = stringResource(R.string.custom_rules_title),
-        summary = if (activeCount == 0) {
+        summary = if (active.isEmpty()) {
             stringResource(R.string.custom_rules_none)
         } else {
-            pluralStringResource(R.plurals.custom_rules_active_count, activeCount, activeCount)
+            pluralStringResource(R.plurals.custom_rules_active_count, active.size, active.size)
         },
         expanded = expanded,
         onToggle = { expanded = !expanded },
@@ -48,17 +48,21 @@ internal fun CustomRulesSection(uiState: CreateGameUiState, actions: CreateGameA
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         CustomRuleCheckbox(
-            checked = uiState.compactMap,
-            title = stringResource(R.string.custom_rule_smaller_thermometer),
-            hint = stringResource(
-                if (uiState.edition == Edition.Imperial) {
-                    R.string.custom_rule_smaller_thermometer_hint_imperial
-                } else {
-                    R.string.custom_rule_smaller_thermometer_hint_metric
-                },
-            ),
-            onCheckedChange = actions.onCompactMapChange,
+            checked = active.containsAll(CustomRule.expertMode),
+            title = stringResource(R.string.custom_rule_expert_mode),
+            hint = stringResource(R.string.custom_rule_expert_mode_hint),
+            onCheckedChange = actions.onExpertModeChange,
         )
+        CustomRule.entries.forEach { rule ->
+            if (rule == CustomRule.CompactThermometer && uiState.size != GameSize.Small) return@forEach
+            CustomRuleCheckbox(
+                checked = rule in active,
+                title = stringResource(rule.titleRes()),
+                hint = stringResource(rule.hintRes(uiState.edition)),
+                enabled = rule != CustomRule.CompactThermometer || CustomRule.ExpertDistances !in active,
+                onCheckedChange = { actions.onCustomRuleChange(rule, it) },
+            )
+        }
     }
 }
 
@@ -68,15 +72,16 @@ private fun CustomRuleCheckbox(
     title: String,
     hint: String,
     onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange)
             .padding(vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = checked, onCheckedChange = null)
+        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
         Spacer(Modifier.width(Spacing.sm))
         Column {
             Text(text = title, style = MaterialTheme.typography.bodyMedium)

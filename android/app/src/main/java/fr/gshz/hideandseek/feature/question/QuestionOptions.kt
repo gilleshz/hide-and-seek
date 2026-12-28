@@ -13,7 +13,8 @@ internal fun availableFeatureTypes(category: QuestionCategory, size: GameSize): 
     QuestionCategory.Matching -> MATCHING_TYPES
     QuestionCategory.Measuring -> MEASURING_TYPES
     QuestionCategory.Tentacles -> tentaclesTypes(size)
-    QuestionCategory.Radar, QuestionCategory.Thermometer, QuestionCategory.Photos -> emptyList()
+    QuestionCategory.Radar, QuestionCategory.Thermometer -> emptyList()
+    QuestionCategory.Photos, QuestionCategory.Weather -> emptyList()
 }
 
 internal fun tentaclesRangeMeters(size: GameSize): Double = when (size) {

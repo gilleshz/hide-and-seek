@@ -1,5 +1,7 @@
 package fr.gshz.hideandseek.fake
 
+import fr.gshz.hideandseek.domain.model.WeatherMetric
+import fr.gshz.hideandseek.domain.model.UsedOption
 import fr.gshz.hideandseek.domain.model.AskedQuestion
 import fr.gshz.hideandseek.domain.model.FeatureAskRequest
 import fr.gshz.hideandseek.domain.model.PhotoTarget
@@ -76,6 +78,18 @@ class FakeQuestionRepository : QuestionRepository {
         return question
     }
 
+    override suspend fun askWeatherQuestion(
+        roundUuid: String,
+        askerPlayerUuid: String,
+        weatherMetric: WeatherMetric,
+        seekerLat: Double,
+        seekerLng: Double,
+    ): AskedQuestion {
+        val question = defaultQuestion(QuestionCategory.Weather).copy(weatherMetric = weatherMetric)
+        questions += question
+        return question
+    }
+
     override suspend fun askPhotoQuestion(
         roundUuid: String,
         askerPlayerUuid: String,
@@ -92,6 +106,9 @@ class FakeQuestionRepository : QuestionRepository {
         questions.first { it.uuid == questionUuid }
 
     var listQuestionsCalls = 0
+
+    var usedOptions: List<UsedOption> = emptyList()
+    override suspend fun listUsedOptions(gameUuid: String): List<UsedOption> = usedOptions
 
     override suspend fun listQuestions(roundUuid: String): List<AskedQuestion> {
         listQuestionsCalls++

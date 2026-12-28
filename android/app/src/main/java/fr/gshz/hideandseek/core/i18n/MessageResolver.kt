@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import fr.gshz.hideandseek.R
 import fr.gshz.hideandseek.core.ui.formatDurationWords
+import fr.gshz.hideandseek.domain.model.Compass
 
 /**
  * Maps backend translation keys (dot.separated) to Android string resources in the current locale.
@@ -52,17 +53,24 @@ internal fun formatMessage(
 internal fun orderedArgs(
     key: String,
     args: Map<String, String>,
+    compassText: (code: String?) -> String = { it.orEmpty() },
     durationText: (seconds: String?, legacyClock: String?) -> String,
 ): List<Any> =
     ARGS_BY_KEY[key].orEmpty().map { arg ->
         when (arg) {
             is PlainArg -> args[arg.name] ?: arg.default
             is DurationArg -> durationText(args[arg.name], args[arg.legacyName])
+            is CompassArg -> compassText(args[arg.name])
         }
     }
 
 private fun orderedArgsWithContext(context: Context, key: String, args: Map<String, String>): List<Any> =
-    orderedArgs(key, args) { seconds, legacyClock -> duration(context, seconds, legacyClock) }
+    orderedArgs(
+        key,
+        args,
+        durationText = { seconds, legacyClock -> duration(context, seconds, legacyClock) },
+        compassText = { code -> code?.let(Compass::fromWireValue)?.let { context.getString(it.labelRes()) }.orEmpty() },
+    )
 
 @StringRes
 internal fun messageKeyToResId(key: String): Int? = MESSAGE_KEY_TO_RES_ID[key]
@@ -249,6 +257,37 @@ private val MESSAGE_KEY_TO_RES_ID: Map<String, Int> = mapOf(
     "question.photos.ask.tallest_mountain_from_station" to R.string.question_photos_ask_tallest_mountain_from_station,
     "question.photos.ask.biggest_body_of_water_in_zone" to R.string.question_photos_ask_biggest_body_of_water_in_zone,
     "question.photos.ask.five_buildings" to R.string.question_photos_ask_five_buildings,
+    "question.photos.ask.nearest_street" to R.string.question_photos_ask_nearest_street,
+    "question.photos.ask.selfie_above" to R.string.question_photos_ask_selfie_above,
+    "question.photos.ask.selfie_front" to R.string.question_photos_ask_selfie_front,
+    "question.photos.ask.selfie_below" to R.string.question_photos_ask_selfie_below,
+    "question.photos.ask.three_trees" to R.string.question_photos_ask_three_trees,
+    "question.photos.ask.roundabout" to R.string.question_photos_ask_roundabout,
+    "question.photos.ask.coastline" to R.string.question_photos_ask_coastline,
+    "question.photos.ask.inland_water" to R.string.question_photos_ask_inland_water,
+    "question.photos.ask.three_buildings" to R.string.question_photos_ask_three_buildings,
+    "question.photos.ask.station_interior" to R.string.question_photos_ask_station_interior,
+    "question.photos.ask.sports_field" to R.string.question_photos_ask_sports_field,
+    "question.photos.ask.every_rail_stop" to R.string.question_photos_ask_every_rail_stop,
+    "question.photos.ask.widest_street_expert" to R.string.question_photos_ask_widest_street_expert,
+    "question.photos.ask.tallest_structure_in_sightline_expert" to
+        R.string.question_photos_ask_tallest_structure_in_sightline_expert,
+    "question.photos.ask.building_visible_from_station_expert" to
+        R.string.question_photos_ask_building_visible_from_station_expert,
+    "question.photos.ask.tallest_building_from_station_expert" to
+        R.string.question_photos_ask_tallest_building_from_station_expert,
+    "question.photos.ask.train_platform_expert" to R.string.question_photos_ask_train_platform_expert,
+    "question.photos.ask.tallest_mountain_from_station_expert" to
+        R.string.question_photos_ask_tallest_mountain_from_station_expert,
+    "question.photos.ask.random_location" to R.string.question_photos_ask_random_location,
+    "question.weather.ask.temperature" to R.string.question_weather_ask_temperature,
+    "question.weather.ask.humidity" to R.string.question_weather_ask_humidity,
+    "question.weather.ask.wind" to R.string.question_weather_ask_wind,
+    "question.weather.ask.air_quality" to R.string.question_weather_ask_air_quality,
+    "question.weather.ask.rain_chance" to R.string.question_weather_ask_rain_chance,
+    "question.answer.weather_higher" to R.string.question_answer_weather_higher,
+    "question.answer.weather_lower" to R.string.question_answer_weather_lower,
+    "question.answer.weather_equal" to R.string.question_answer_weather_equal,
     "question.thermometer.start" to R.string.question_thermometer_start,
     "question.thermometer.complete" to R.string.question_thermometer_complete,
     "question.answer.yes_within_range" to R.string.question_answer_yes_within_range,
@@ -266,6 +305,12 @@ private val MESSAGE_KEY_TO_RES_ID: Map<String, Int> = mapOf(
     "question.answer.photo_not_answered" to R.string.question_answer_photo_not_answered,
     "question.answer.cannot_answer" to R.string.question_answer_cannot_answer,
     "question.answer.tentacles_answer" to R.string.question_answer_tentacles_answer,
+    "question.matching.ask_latitude_north" to R.string.question_matching_ask_latitude_north,
+    "question.matching.ask_latitude_south" to R.string.question_matching_ask_latitude_south,
+    "question.matching.ask_longitude_east" to R.string.question_matching_ask_longitude_east,
+    "question.matching.ask_longitude_west" to R.string.question_matching_ask_longitude_west,
+    "question.matching.ask_no_name.major_city" to R.string.question_matching_ask_no_name_major_city,
+    "question.matching.ask_with_name.major_city" to R.string.question_matching_ask_with_name_major_city,
     "question.matching.ask_transit_line" to R.string.question_matching_ask_transit_line,
     "question.matching.ask_station_name_length" to R.string.question_matching_ask_station_name_length,
     "question.answer.transit_line_yes" to R.string.question_answer_transit_line_yes,
@@ -301,6 +346,9 @@ private data class PlainArg(override val name: String, val default: String = "")
 
 private data class DurationArg(override val name: String, val legacyName: String) : MessageArg
 
+/** A compass code such as "SE", rendered as the direction in the reader's language. */
+private data class CompassArg(override val name: String) : MessageArg
+
 private val FEATURE_ARG_NAMES: Map<String, List<MessageArg>> = mapOf(
     "matching.ask_with_name" to listOf(PlainArg("name")),
     "measuring.ask_with_feature_no_name" to listOf(PlainArg("distance")),
@@ -321,7 +369,7 @@ private val MEASURING_TYPES: List<String> =
 
 private val FEATURE_TYPES: Map<String, List<String>> = mapOf(
     "matching.ask_with_name" to
-        BASE_FEATURE_TYPES + listOf("admin_boundary_3rd", "admin_boundary_4th"),
+        BASE_FEATURE_TYPES + listOf("admin_boundary_3rd", "admin_boundary_4th", "major_city"),
     "measuring.ask_with_feature_no_name" to MEASURING_TYPES,
     "measuring.ask_with_name" to MEASURING_TYPES,
     "tentacles.ask" to BASE_FEATURE_TYPES,
@@ -329,9 +377,20 @@ private val FEATURE_TYPES: Map<String, List<String>> = mapOf(
 
 private val SPECIAL_ARG_NAMES: Map<String, List<MessageArg>> = mapOf(
     "question.radar.ask" to listOf(PlainArg("distance")),
+    "question.photos.ask.random_location" to
+        listOf(PlainArg("distance"), CompassArg("bearing"), CompassArg("facing")),
+    "question.weather.ask.temperature" to listOf(PlainArg("value")),
+    "question.weather.ask.humidity" to listOf(PlainArg("value")),
+    "question.weather.ask.wind" to listOf(PlainArg("value")),
+    "question.weather.ask.air_quality" to listOf(PlainArg("value")),
+    "question.weather.ask.rain_chance" to listOf(PlainArg("value")),
     "question.thermometer.start" to listOf(PlainArg("distance")),
     "question.thermometer.complete" to listOf(PlainArg("distance")),
     "question.answer.tentacles_answer" to listOf(PlainArg("answer")),
+    "question.matching.ask_latitude_north" to listOf(PlainArg("value")),
+    "question.matching.ask_latitude_south" to listOf(PlainArg("value")),
+    "question.matching.ask_longitude_east" to listOf(PlainArg("value")),
+    "question.matching.ask_longitude_west" to listOf(PlainArg("value")),
     "question.matching.ask_transit_line" to listOf(PlainArg("line")),
     "question.matching.ask_station_name_length" to listOf(PlainArg("name"), PlainArg("count")),
     "question.answer.transit_line_yes" to listOf(PlainArg("line")),
@@ -373,14 +432,6 @@ private val ARGS_BY_KEY: Map<String, List<MessageArg>> = buildMap {
 internal fun orderedArgNames(key: String): List<String>? =
     ARGS_BY_KEY[key]?.flatMap { arg ->
         if (arg is DurationArg) listOf(arg.name, arg.legacyName) else listOf(arg.name)
-    }
-
-private fun orderedArgs(context: Context, key: String, args: Map<String, String>): List<Any> =
-    ARGS_BY_KEY[key].orEmpty().map { arg ->
-        when (arg) {
-            is PlainArg -> args[arg.name] ?: arg.default
-            is DurationArg -> duration(context, args[arg.name], args[arg.legacyName])
-        }
     }
 
 /**

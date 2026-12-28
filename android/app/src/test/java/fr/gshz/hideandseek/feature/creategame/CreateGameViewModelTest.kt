@@ -14,7 +14,7 @@ import fr.gshz.hideandseek.domain.model.GtfsRealtimeProbe
 import fr.gshz.hideandseek.domain.model.GtfsRealtimeSelection
 import fr.gshz.hideandseek.domain.model.GtfsRoute
 import fr.gshz.hideandseek.domain.model.GtfsSourceState
-import fr.gshz.hideandseek.domain.model.RulesVariant
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.SiriProfileOption
 import fr.gshz.hideandseek.domain.model.TransitCatalogSuggestion
 import fr.gshz.hideandseek.domain.model.TransitLine
@@ -954,12 +954,12 @@ class CreateGameViewModelTest {
         val viewModel = createViewModel()
         viewModel.onNameChange("Berlin")
         viewModel.onSizeChange(GameSize.Small)
-        viewModel.onCompactMapChange(true)
+        viewModel.onCustomRuleChange(CustomRule.CompactThermometer, true)
 
         viewModel.createGame()
 
         assertEquals(GameSize.Small, gameRepository.lastCreateSize)
-        assertEquals(RulesVariant.Compact, gameRepository.lastCreateRulesVariant)
+        assertEquals(setOf(CustomRule.CompactThermometer), gameRepository.lastCreateCustomRules)
     }
 
     @Test
@@ -969,7 +969,7 @@ class CreateGameViewModelTest {
 
         viewModel.createGame()
 
-        assertEquals(RulesVariant.Official, gameRepository.lastCreateRulesVariant)
+        assertEquals(emptySet<CustomRule>(), gameRepository.lastCreateCustomRules)
     }
 
     @Test
@@ -977,14 +977,27 @@ class CreateGameViewModelTest {
         val viewModel = createViewModel()
         viewModel.onNameChange("Berlin")
         viewModel.onSizeChange(GameSize.Small)
-        viewModel.onCompactMapChange(true)
+        viewModel.onCustomRuleChange(CustomRule.CompactThermometer, true)
 
         viewModel.onSizeChange(GameSize.Medium)
         viewModel.createGame()
 
-        assertFalse(viewModel.uiState.value.compactMap)
+        assertFalse(CustomRule.CompactThermometer in viewModel.uiState.value.customRules)
         assertEquals(GameSize.Medium, gameRepository.lastCreateSize)
-        assertEquals(RulesVariant.Official, gameRepository.lastCreateRulesVariant)
+        assertEquals(emptySet<CustomRule>(), gameRepository.lastCreateCustomRules)
+    }
+
+    @Test
+    fun `expert mode ticks every expert rule and drops compact`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.onNameChange("Berlin")
+        viewModel.onSizeChange(GameSize.Small)
+        viewModel.onCustomRuleChange(CustomRule.CompactThermometer, true)
+
+        viewModel.onExpertModeChange(true)
+        viewModel.createGame()
+
+        assertEquals(CustomRule.expertMode, gameRepository.lastCreateCustomRules)
     }
 
     private val catalogBoundary =

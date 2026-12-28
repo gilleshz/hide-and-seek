@@ -31,6 +31,7 @@ class QuestionPreviewRepositoryImpl @Inject constructor(
                 featureType = request.featureType,
                 hypotheticalFeatureId = request.hypotheticalFeatureId,
                 hypotheticalAnswer = request.hypotheticalAnswer,
+                coordinate = request.coordinate,
             ),
         )
         return QuestionPreviewResult(

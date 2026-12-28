@@ -24,6 +24,8 @@ data class AskedQuestion(
     val endLat: Double? = null,
     val endLng: Double? = null,
     val photoTarget: PhotoTarget? = null,
+    val randomTarget: RandomTarget? = null,
+    val weatherMetric: WeatherMetric? = null,
     val status: QuestionStatus = QuestionStatus.Open,
     val replacedByUuid: String? = null,
     val replacedQuestionUuid: String? = null,

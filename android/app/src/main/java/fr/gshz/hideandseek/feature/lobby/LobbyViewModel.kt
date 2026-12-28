@@ -244,7 +244,7 @@ class LobbyViewModel @Inject constructor(
                     gameName = game.name,
                     gameSize = game.size,
                     gameEdition = game.edition,
-                    gameVariant = game.rulesVariant,
+                    customRules = game.customRules,
                     roster = roster,
                     mySide = session?.side?.let(Side::fromWireValue),
                     roundStatus = roundStatus,

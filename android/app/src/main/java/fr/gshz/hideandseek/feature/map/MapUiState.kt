@@ -1,6 +1,9 @@
 package fr.gshz.hideandseek.feature.map
 
 import fr.gshz.hideandseek.core.model.ErrorType
+import fr.gshz.hideandseek.domain.model.MatchingCoordinate
+import fr.gshz.hideandseek.domain.model.WeatherMetric
+import fr.gshz.hideandseek.domain.model.UsedOption
 import fr.gshz.hideandseek.domain.model.AskedQuestion
 import fr.gshz.hideandseek.domain.model.ConstraintMode
 import fr.gshz.hideandseek.domain.model.Edition
@@ -12,7 +15,7 @@ import fr.gshz.hideandseek.domain.model.PhotoTarget
 import fr.gshz.hideandseek.domain.model.QuestionCategory
 import fr.gshz.hideandseek.domain.model.QuestionStatus
 import fr.gshz.hideandseek.domain.model.RoundStatus
-import fr.gshz.hideandseek.domain.model.RulesVariant
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.SeekerMarker
 import fr.gshz.hideandseek.domain.model.Side
 import fr.gshz.hideandseek.domain.model.TimeTrap
@@ -65,9 +68,11 @@ data class SimulationState(
     val errorArgs: Map<String, String>? = null,
     val locationPermissionMissing: Boolean = false,
     val photoTarget: PhotoTarget? = null,
+    val weatherMetric: WeatherMetric? = null,
     val thermometerTraveledMeters: Double? = null,
     val transitLineSelected: Boolean = false,
     val stationNameLengthSelected: Boolean = false,
+    val coordinate: MatchingCoordinate? = null,
     val seaLevelSelected: Boolean = false,
     val selectedTransitLine: TransitLine? = null,
     val availableTransitLines: List<TransitLine> = emptyList(),
@@ -105,7 +110,7 @@ data class MapUiState(
     val side: Side? = null,
     val edition: Edition = Edition.Metric,
     val gameSize: GameSize = GameSize.Small,
-    val rulesVariant: RulesVariant = RulesVariant.Official,
+    val customRules: Set<CustomRule> = emptySet(),
     val exclusionGeoJson: String? = null,
     val possibleAreaGeoJson: String? = null,
     val stationBandGeoJson: String? = null,
@@ -141,6 +146,7 @@ data class MapUiState(
     val poiBrowse: PoiBrowseState? = null,
     val outstandingQuestion: AskedQuestion? = null,
     val askedQuestions: List<AskedQuestion> = emptyList(),
+    val usedOptions: List<UsedOption> = emptyList(),
     val mapStyleAvailable: Boolean = false,
     val selectedMapStyle: MapStyle = MapStyle.Standard,
     val hasGtfsLines: Boolean = false,
@@ -323,6 +329,7 @@ data class SimulationActions(
     val onSetFeatureType: (String?) -> Unit = {},
     val onSelectTransitLineOption: () -> Unit = {},
     val onSelectStationNameLengthOption: () -> Unit = {},
+    val onSelectCoordinateOption: (MatchingCoordinate) -> Unit = {},
     val onSelectSeaLevelOption: () -> Unit = {},
     val onSetTransitLine: (TransitLine) -> Unit = {},
     val onSetAnswer: (SimAnswer) -> Unit = {},
@@ -330,6 +337,7 @@ data class SimulationActions(
     val onSetChosenFeature: (String?) -> Unit = {},
     val onSetWithinMeters: (Int?) -> Unit = {},
     val onSetPhotoTarget: (PhotoTarget?) -> Unit = {},
+    val onSetWeatherMetric: (WeatherMetric) -> Unit = {},
     val onAsk: () -> Unit = {},
     val onDismiss: () -> Unit = {},
     val onTogglePreviewMode: () -> Unit = {},
@@ -377,6 +385,7 @@ internal fun assembleMapUiState(
         simulation = enrichSimulation(question, session),
         outstandingQuestion = question.outstandingQuestion,
         askedQuestions = question.askedQuestions,
+        usedOptions = question.usedOptions,
         drawing = drawing.drawing.copy(edition = session.edition),
         selectedManualConstraintUuid = drawing.selectedManualConstraintUuid,
         traceReview = drawing.traceReview,
@@ -402,7 +411,7 @@ private fun sessionAndZoneUiState(session: MapSessionUiState, zone: MapZoneUiSta
         side = session.side,
         edition = session.edition,
         gameSize = session.gameSize,
-        rulesVariant = session.rulesVariant,
+        customRules = session.customRules,
         boundary = session.boundary,
         isPlacingZone = zone.isPlacingZone,
         pendingZonePin = zone.pendingZonePin,

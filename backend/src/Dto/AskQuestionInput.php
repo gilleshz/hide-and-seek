@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Dto;
 
 use App\Enum\FeatureType;
+use App\Enum\MatchingCoordinate;
 use App\Enum\PhotoTarget;
 use App\Enum\QuestionCategory;
+use App\Enum\WeatherMetric;
 use App\Serializer\Group;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -54,6 +56,9 @@ final class AskQuestionInput
     #[Groups([Group::QUESTION_WRITE])]
     public bool $isCustomRadius = false;
 
+    #[Groups([Group::QUESTION_WRITE])]
+    public ?WeatherMetric $weatherMetric = null;
+
     #[Assert\Uuid]
     #[Groups([Group::QUESTION_WRITE])]
     public ?string $transitLineUuid = null;
@@ -69,6 +74,9 @@ final class AskQuestionInput
 
     #[Groups([Group::QUESTION_WRITE])]
     public ?bool $seaLevel = null;
+
+    #[Groups([Group::QUESTION_WRITE])]
+    public ?MatchingCoordinate $coordinate = null;
 
     #[Groups([Group::QUESTION_WRITE])]
     public ?float $seekerAltitude = null;

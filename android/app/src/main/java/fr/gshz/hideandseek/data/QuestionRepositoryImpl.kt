@@ -10,6 +10,8 @@ import fr.gshz.hideandseek.data.remote.dto.AskedQuestionDto
 import fr.gshz.hideandseek.data.remote.dto.CancelQuestionRequest
 import fr.gshz.hideandseek.data.remote.dto.CompleteThermometerRequest
 import fr.gshz.hideandseek.data.remote.dto.RevealQuestionRequest
+import fr.gshz.hideandseek.domain.model.WeatherMetric
+import fr.gshz.hideandseek.domain.model.UsedOption
 import fr.gshz.hideandseek.domain.model.AskedQuestion
 import fr.gshz.hideandseek.domain.model.FeatureAskRequest
 import fr.gshz.hideandseek.domain.model.PhotoTarget
@@ -82,6 +84,7 @@ class QuestionRepositoryImpl @Inject constructor(
             transitLineOsmId = request.transitLineOsmId,
             transitLineOsmType = request.transitLineOsmType,
             stationNameLength = request.stationNameLength,
+            coordinate = request.coordinate?.wireValue,
             seaLevel = request.seaLevel,
             seekerAltitude = request.seekerAltitude,
         ),
@@ -100,11 +103,47 @@ class QuestionRepositoryImpl @Inject constructor(
         ),
     ).toDomainOrThrow()
 
+    override suspend fun askWeatherQuestion(
+        roundUuid: String,
+        askerPlayerUuid: String,
+        weatherMetric: WeatherMetric,
+        seekerLat: Double,
+        seekerLng: Double,
+    ): AskedQuestion = api.askQuestion(
+        url = urlFor("/api/rounds/$roundUuid/questions"),
+        body = AskQuestionRequest(
+            askerPlayerUuid = askerPlayerUuid,
+            category = QuestionCategory.Weather.wireValue,
+            weatherMetric = weatherMetric.wireValue,
+            seekerLat = seekerLat,
+            seekerLng = seekerLng,
+        ),
+    ).toDomainOrThrow()
+
     override suspend fun getQuestion(questionUuid: String): AskedQuestion =
         api.getQuestion(url = urlFor("/api/questions/$questionUuid")).toDomainOrThrow()
 
     override suspend fun listQuestions(roundUuid: String): List<AskedQuestion> =
         api.listQuestions(url = urlFor("/api/rounds/$roundUuid/questions")).mapNotNull { it.toDomain() }
+
+    override suspend fun listUsedOptions(gameUuid: String): List<UsedOption> =
+        api.getQuestionCatalog(url = urlFor("/api/games/$gameUuid/question-catalog")).flatMap { catalog ->
+            val category = QuestionCategory.fromWireValue(catalog.key) ?: return@flatMap emptyList()
+            catalog.options.filter { it.used }.map {
+                UsedOption(
+                    category = category,
+                    meters = it.meters,
+                    featureType = it.featureType,
+                    transitLine = it.transitLine,
+                    stationNameLength = it.stationNameLength,
+                    coordinate = it.coordinate,
+                    seaLevel = it.seaLevel,
+                    photoTarget = it.photoTarget,
+                    weatherMetric = it.weatherMetric,
+                    custom = it.custom,
+                )
+            }
+        }
 
     override suspend fun revealQuestion(questionUuid: String, revealingPlayerUuid: String): AskedQuestion =
         api.revealQuestion(

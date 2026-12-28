@@ -49,6 +49,7 @@ final readonly class QuestionPreviewService
             $input->hypotheticalAnswer,
             $input->hypotheticalFeatureId,
             $input->withinMeters,
+            $input->coordinate,
         );
     }
 
@@ -99,6 +100,10 @@ final readonly class QuestionPreviewService
 
     private function validateMatchingInputs(QuestionPreviewInput $input): void
     {
+        if ($input->coordinate !== null) {
+            return;
+        }
+
         if ($input->featureType === null) {
             throw new FunctionalException(message: 'Matching preview requires a feature type.', errorKey: 'question_preview.matching_requires_feature_type');
         }
