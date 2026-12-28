@@ -252,7 +252,7 @@ final class SiriLiteClientTest extends TestCase
     }
 
     #[Test]
-    public function itCapsEstimatedTimetableLineRequests(): void
+    public function itAsksForTheWholeNetworkOnceWhenAStationHasManyLines(): void
     {
         $requested = [];
         $http = new MockHttpClient(function (string $method, string $url) use (&$requested): MockResponse {
@@ -270,7 +270,8 @@ final class SiriLiteClientTest extends TestCase
         );
 
         self::assertSame([], $visits);
-        self::assertCount(8, $requested);
+        self::assertCount(1, $requested);
+        self::assertStringNotContainsString('LineRef', $requested[0]);
     }
 
     #[Test]

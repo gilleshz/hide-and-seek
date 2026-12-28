@@ -88,14 +88,17 @@ final class SiriDepartureMatcherTest extends TestCase
     }
 
     #[Test]
-    public function itFallsBackToTheAimedTimeWhenTheVisitHasNoExpectedTime(): void
+    public function itReportsNoLiveTimeWhenTheVisitHasNoExpectedTime(): void
     {
         $match = new SiriDepartureMatcher()->match(
             $this->candidate(),
-            [new SiriVisit('L1', 'orig-1', 'T1', self::SCHEDULED, null)],
+            [
+                new SiriVisit('L1', 'orig-1', 'T1', self::SCHEDULED, null),
+                new SiriVisit('L1', 'orig-1', 'next-trip', self::SCHEDULED + 120, self::SCHEDULED + 150),
+            ],
         );
 
-        self::assertSame(self::SCHEDULED, $match);
+        self::assertNull($match);
     }
 
     #[Test]

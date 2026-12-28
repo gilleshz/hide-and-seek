@@ -9,7 +9,8 @@ final class SiriRef
     /**
      * The identifying segment of a SIRI ref. Refs wrap the code in a namespace and kind, e.g.
      * STIF:StopPoint:Q:12345:, SYTRAL:Line::C1:, ActIV:Line::C1:SYTRAL; the code follows the kind
-     * segment (Line/StopPoint/VehicleJourney, skipping a Q qualifier). Bare ids are their own code.
+     * segment (Line/StopPoint/StopArea/VehicleJourney, skipping a Q or SP qualifier). Bare ids are
+     * their own code.
      */
     public static function code(string $ref): string
     {
@@ -22,7 +23,7 @@ final class SiriRef
         }
         $lower = array_map(strtolower(...), $segments);
         $kindIndex = false;
-        foreach (['line', 'stoppoint', 'vehiclejourney'] as $kind) {
+        foreach (['line', 'stoppoint', 'stoparea', 'vehiclejourney'] as $kind) {
             $kindIndex = array_search($kind, $lower, true);
             if ($kindIndex !== false) {
                 break;
@@ -30,7 +31,7 @@ final class SiriRef
         }
         if ($kindIndex !== false) {
             $next = $kindIndex + 1;
-            if (isset($lower[$next]) && $lower[$next] === 'q') {
+            if (isset($lower[$next]) && in_array($lower[$next], ['q', 'sp'], true)) {
                 $next++;
             }
             if (isset($segments[$next])) {

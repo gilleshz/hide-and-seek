@@ -133,15 +133,9 @@ final readonly class SiriLiteClient
         float $deadline,
     ): array {
         $uniqueRoutes = $this->refs($routeIds, PHP_INT_MAX);
-        if ($profile->lineRefTemplate !== null && count($uniqueRoutes) > self::MAX_ESTIMATED_TIMETABLE_LINES) {
-            $this->logger->warning(
-                'SIRI estimated-timetable fan-out capped at {max} lines for profile {profile}.',
-                ['max' => self::MAX_ESTIMATED_TIMETABLE_LINES, 'profile' => $profile->key],
-            );
-        }
-        $lineRefs = $profile->lineRefTemplate === null
-            ? [null]
-            : array_slice($uniqueRoutes, 0, self::MAX_ESTIMATED_TIMETABLE_LINES);
+        // Past a few lines, one network-wide reply covers them all; the stop filter below trims it.
+        $perLine = $profile->lineRefTemplate !== null && count($uniqueRoutes) <= self::MAX_ESTIMATED_TIMETABLE_LINES;
+        $lineRefs = $perLine ? $uniqueRoutes : [null];
         $visits = [];
         foreach ($lineRefs as $lineRef) {
             if (microtime(true) >= $deadline) {

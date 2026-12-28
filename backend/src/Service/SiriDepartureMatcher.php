@@ -7,9 +7,10 @@ namespace App\Service;
 /**
  * Matches SIRI visits to scheduled departures without relying on GTFS trip ids: a visit fits when
  * its line and stop codes agree and either its trip ref is the trip's or its aimed time is close
- * to the scheduled one. A visit with neither is never guessed onto a trip. A destination name or
- * mission code disambiguates merged stations and directions; outside them a stop sequence is
- * enough, and a signal-less visit is rejected at a merged station rather than guessed.
+ * to the scheduled one. A visit with neither is never guessed onto a trip, and a trip whose visit
+ * carries no expected time has no live time. A destination name or mission code disambiguates
+ * merged stations and directions; outside them a stop sequence is enough, and a signal-less visit
+ * is rejected at a merged station rather than guessed.
  */
 final readonly class SiriDepartureMatcher
 {
@@ -38,7 +39,6 @@ final readonly class SiriDepartureMatcher
             if (!$this->serves($visit, $candidate)) {
                 continue;
             }
-            $expected = $visit->expectedAt ?? $visit->aimedAt;
             // An exact trip ref is conclusive even when the aimed time drifted beyond the window
             // (a delayed trip, or an expected-only feed such as CTS where aimed stands in for it).
             $exact = $tripRef !== '' && $visit->tripRef !== null
@@ -49,13 +49,13 @@ final readonly class SiriDepartureMatcher
                 continue;
             }
             if ($best === null || ($exact && !$bestExact) || ($exact === $bestExact && $delta < $bestDelta)) {
-                $best = $expected;
+                $best = $visit;
                 $bestDelta = $delta;
                 $bestExact = $exact;
             }
         }
 
-        return $best;
+        return $best?->expectedAt;
     }
 
     /**
