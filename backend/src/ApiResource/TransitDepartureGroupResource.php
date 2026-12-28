@@ -30,6 +30,10 @@ final class TransitDepartureGroupResource
     #[Groups([Group::TRANSIT_DEPARTURES_READ])]
     public bool $realtime;
 
+    /** Live times that are not tied to timetable trips, followed by later timetable times. */
+    #[Groups([Group::TRANSIT_DEPARTURES_READ])]
+    public bool $liveList = false;
+
     /** @var list<TransitDepartureEntryResource> */
     #[Groups([Group::TRANSIT_DEPARTURES_READ])]
     public array $departures = [];
@@ -43,6 +47,7 @@ final class TransitDepartureGroupResource
      *     headsign: string,
      *     directionId: int,
      *     realtime: bool,
+     *     liveList: bool,
      *     departures: list<array{
      *         at: int,
      *         inSeconds: int,
@@ -62,6 +67,7 @@ final class TransitDepartureGroupResource
         $self->headsign = $group['headsign'];
         $self->directionId = $group['directionId'];
         $self->realtime = $group['realtime'];
+        $self->liveList = $group['liveList'];
         $self->departures = array_map(
             static fn (array $entry): TransitDepartureEntryResource => TransitDepartureEntryResource::fromArray($entry),
             $group['departures'],

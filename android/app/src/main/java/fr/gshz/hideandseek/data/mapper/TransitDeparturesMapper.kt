@@ -24,6 +24,7 @@ fun DepartureGroupDto.toDomain() = TransitDepartureGroup(
     directionId = directionId,
     realtime = realtime,
     departures = departures.map { it.toDomain() },
+    liveList = liveList,
 )
 
 fun DepartureDto.toDomain() = TransitDeparture(

@@ -36,7 +36,7 @@ final class SiriLiteClientTest extends TestCase
 
         $visits = $client->visits(
             new RealtimeSelection(RealtimeProvider::SiriLite->value, 'idfm'),
-            ['IDFM:22104', 'child-1'],
+            ['IDFM:22104'],
             ['IDFM:C01624'],
         );
 
@@ -95,32 +95,100 @@ final class SiriLiteClientTest extends TestCase
     }
 
     #[Test]
-    public function itFallsBackToTheNextStopRefWhenTheFirstReturnsNoVisits(): void
+    public function itMergesTheVisitsOfEveryPlatform(): void
     {
         $requested = [];
-        $http = new MockHttpClient(
-            function (string $method, string $url) use (&$requested): MockResponse {
-                $requested[] = $url;
+        $http = new MockHttpClient(function (string $method, string $url) use (&$requested): MockResponse {
+            $requested[] = $url;
 
-                return new MockResponse(count($requested) === 1 ? '{}' : $this->idfmBody());
-            },
-        );
-        $client = $this->client($http);
+            return new MockResponse($this->idfmBody());
+        });
 
-        $visits = $client->visits(
+        $visits = $this->client($http)->visits(
             new RealtimeSelection(RealtimeProvider::SiriLite->value, 'idfm'),
-            ['IDFM:22104', 'IDFM:22105'],
+            ['IDFM:22072', 'IDFM:22073'],
             [],
         );
 
         self::assertCount(2, $requested);
-        self::assertStringContainsString('MonitoringRef=STIF%3AStopPoint%3AQ%3A22104%3A', $requested[0]);
-        self::assertStringContainsString('MonitoringRef=STIF%3AStopPoint%3AQ%3A22105%3A', $requested[1]);
-        self::assertCount(1, $visits);
+        self::assertStringContainsString('StopPoint%3AQ%3A22073%3A', $requested[1]);
+        self::assertCount(2, $visits);
     }
 
     #[Test]
-    public function itTriesAtMostFourStopRefs(): void
+    public function itAsksOnlyTheStationAreaAndFilesItsVisitsUnderThatStop(): void
+    {
+        $requested = [];
+        $http = new MockHttpClient(function (string $method, string $url) use (&$requested): MockResponse {
+            $requested[] = $url;
+
+            return new MockResponse($this->idfmBody());
+        });
+
+        $visits = $this->client($http)->visits(
+            new RealtimeSelection(RealtimeProvider::SiriLite->value, 'idfm'),
+            ['IDFM:21919', 'IDFM:71673', 'IDFM:monomodalStopPlace:473875'],
+            [],
+        );
+
+        self::assertCount(1, $requested);
+        self::assertStringContainsString('MonitoringRef=STIF%3AStopArea%3ASP%3A71673%3A', $requested[0]);
+        self::assertSame('IDFM:71673', $visits[0]->stopCode);
+    }
+
+    #[Test]
+    public function itFallsBackToPlatformsAndModeAreasWhenTheStationAreaIsEmpty(): void
+    {
+        $requested = [];
+        $http = new MockHttpClient(function (string $method, string $url) use (&$requested): MockResponse {
+            $requested[] = $url;
+
+            return new MockResponse(count($requested) === 1 ? '{}' : $this->idfmBody());
+        });
+
+        $visits = $this->client($http)->visits(
+            new RealtimeSelection(RealtimeProvider::SiriLite->value, 'idfm'),
+            ['IDFM:71056', 'IDFM:22151', 'IDFM:monomodalStopPlace:473890'],
+            [],
+        );
+
+        self::assertCount(3, $requested);
+        self::assertStringContainsString('StopPoint%3AQ%3A22151%3A', $requested[1]);
+        self::assertStringContainsString('StopArea%3ASP%3A473890%3A', $requested[2]);
+        self::assertCount(2, $visits);
+        self::assertSame('IDFM:monomodalStopPlace:473890', $visits[1]->stopCode);
+    }
+
+    #[Test]
+    public function itReadsTheMissionCodeAndTripRefOfAnRerVisit(): void
+    {
+        $body = json_encode(['Siri' => ['ServiceDelivery' => ['StopMonitoringDelivery' => [[
+            'MonitoredStopVisit' => [[
+                'MonitoringRef' => ['value' => 'STIF:StopArea:SP:473890:'],
+                'MonitoredVehicleJourney' => [
+                    'LineRef' => ['value' => 'STIF:Line::C01743:'],
+                    'FramedVehicleJourneyRef' => [
+                        'DatedVehicleJourneyRef' => 'SNCF:VehicleJourney::e57c27af-0885:LOC',
+                    ],
+                    'DestinationName' => [['value' => 'Antony']],
+                    'JourneyNote' => [['value' => 'PIPA']],
+                    'MonitoredCall' => ['AimedDepartureTime' => '2026-12-28T15:40:34.000Z'],
+                ],
+            ]],
+        ]]]]], JSON_THROW_ON_ERROR);
+
+        $visits = $this->client(new MockHttpClient(new MockResponse($body)))->visits(
+            new RealtimeSelection(RealtimeProvider::SiriLite->value, 'idfm'),
+            ['IDFM:monomodalStopPlace:473890'],
+            [],
+        );
+
+        self::assertSame('PIPA', $visits[0]->mission);
+        self::assertSame('e57c27af-0885', \App\Service\SiriRef::code((string) $visits[0]->tripRef));
+    }
+
+    #[Test]
+    public function itSendsCtsLineRefsWithoutLeadingZeros(): void
     {
         $requested = [];
         $http = new MockHttpClient(function (string $method, string $url) use (&$requested): MockResponse {
@@ -128,16 +196,36 @@ final class SiriLiteClientTest extends TestCase
 
             return new MockResponse('{}');
         });
-        $client = $this->client($http);
 
-        $visits = $client->visits(
+        $this->client($http)->visits(
+            new RealtimeSelection(RealtimeProvider::SiriLite->value, 'cts'),
+            ['PASPO_01'],
+            ['02', '10', 'A'],
+        );
+
+        self::assertStringEndsWith('LineRef=2', $requested[0]);
+        self::assertStringEndsWith('LineRef=10', $requested[1]);
+        self::assertStringEndsWith('LineRef=A', $requested[2]);
+    }
+
+    #[Test]
+    public function itAsksAtMostEightStopRefs(): void
+    {
+        $requested = [];
+        $http = new MockHttpClient(function (string $method, string $url) use (&$requested): MockResponse {
+            $requested[] = $url;
+
+            return new MockResponse('{}');
+        });
+
+        $visits = $this->client($http)->visits(
             new RealtimeSelection(RealtimeProvider::SiriLite->value, 'idfm'),
-            ['a', 'b', 'c', 'd', 'e', 'f'],
+            array_map(static fn (int $index): string => 'stop-' . $index, range(1, 10)),
             [],
         );
 
         self::assertSame([], $visits);
-        self::assertCount(4, $requested);
+        self::assertCount(8, $requested);
     }
 
     #[Test]

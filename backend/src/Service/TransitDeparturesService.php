@@ -22,7 +22,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *     serviceDate: string,
  *     expected: int,
  *     realtime: bool,
- *     delaySeconds: int
+ *     delaySeconds: int,
+ *     liveList: bool
  * }
  * @phpstan-type TripUpdate array{
  *     startDate: ?string,
@@ -37,6 +38,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *     headsign: string,
  *     directionId: int,
  *     realtime: bool,
+ *     liveList: bool,
  *     departures: list<array{
  *         at: int,
  *         inSeconds: int,
@@ -56,6 +58,10 @@ final readonly class TransitDeparturesService
 {
     private const int MAX_PER_GROUP = 2;
     private const int REALTIME_LOOKBACK_SECONDS = 900;
+    private const int MAX_PER_LIVE_LIST = 3;
+    // ponytail: a fixed gap keeps an early-running vehicle from reappearing as the next timetable
+    // entry; derive it from the line headway if short headways start losing real departures.
+    private const int SAME_VEHICLE_GAP_SECONDS = 90;
 
     public function __construct(
         #[Autowire('%app.tiles_dir%')]
@@ -292,6 +298,7 @@ final readonly class TransitDeparturesService
             'expected' => $at->getTimestamp(),
             'realtime' => false,
             'delaySeconds' => 0,
+            'liveList' => false,
         ];
     }
 
@@ -363,6 +370,11 @@ final readonly class TransitDeparturesService
         }
 
         $result = [];
+        /** @var array<string, true> $tied */
+        $tied = [];
+        /** @var array<string, list<array{Candidate, array{lineCodes: list<string>, stopCodes: list<string>,
+         *     seq: int, headsign: string, strict: bool}}>> $siriGroups */
+        $siriGroups = [];
         foreach ($candidates as $candidate) {
             $expected = $candidate['expected'];
             $realtime = false;
@@ -375,7 +387,7 @@ final readonly class TransitDeparturesService
                     [$expected, $realtime] = $this->expectedAt($candidate['scheduled'], $stop, $trip['delay']);
                 }
             } elseif ($selection !== null && $selection->provider === RealtimeProvider::SiriLite->value) {
-                $matched = $this->siriMatcher->match([
+                $query = [
                     'lineCodes' => $this->lineCodes($index, $candidate['route']),
                     'stopCodes' => $stopCodesBySource[$src] ?? [$stationId],
                     'scheduledAt' => $candidate['scheduled'],
@@ -384,8 +396,15 @@ final readonly class TransitDeparturesService
                     'headsign' => $candidate['headsign'],
                     'strict' => count($stopCodesBySource[$src] ?? []) > 1
                         || count($directionsBySource[$src] ?? []) > 1,
-                ], $visitsBySource[$src] ?? []);
+                ];
+                $matched = $this->siriMatcher->match($query, $visitsBySource[$src] ?? []);
+                $key = $candidate['route'] . '|' . $candidate['direction'];
+                $siriGroups[$key][] = [$candidate, $query];
                 if ($matched !== null) {
+                    // A trip that already left says nothing about the ones still to come.
+                    if ($matched >= $now->getTimestamp()) {
+                        $tied[$key] = true;
+                    }
                     $expected = $matched;
                     $realtime = true;
                 }
@@ -403,7 +422,94 @@ final readonly class TransitDeparturesService
             $result[] = $candidate;
         }
 
-        return $result;
+        return $this->withLiveLists($result, array_diff_key($siriGroups, $tied), $visitsBySource, $now, $fullDay);
+    }
+
+    /**
+     * Where no scheduled trip of a line and direction can be tied to a live visit, lists the live
+     * times as they are. A headsign with live times keeps only the timetable entries that follow
+     * the last of them; a headsign without any keeps all of them.
+     *
+     * @param list<Candidate> $candidates
+     * @param array<string, list<array{Candidate, array{lineCodes: list<string>, stopCodes: list<string>,
+     *     seq: int, headsign: string, strict: bool}}>> $untiedGroups
+     * @param array<int, list<SiriVisit>> $visitsBySource
+     * @return list<Candidate>
+     */
+    private function withLiveLists(
+        array $candidates,
+        array $untiedGroups,
+        array $visitsBySource,
+        \DateTimeImmutable $now,
+        bool $fullDay,
+    ): array {
+        $listed = [];
+        foreach ($untiedGroups as $key => $members) {
+            $live = $this->liveTimes($members, $visitsBySource, $now->getTimestamp(), $listed);
+            if ($live === []) {
+                continue;
+            }
+            // Cap before deciding what the live times cover, so an unshown visit hides no timetable entry.
+            usort($live, static fn (array $a, array $b): int => $a[0]['expected'] <=> $b[0]['expected']);
+            $live = array_slice($live, 0, $fullDay ? null : self::MAX_PER_LIVE_LIST);
+            $entries = array_column($live, 0);
+            $headsigns = array_merge(...array_column($live, 1));
+            $covered = max([0, ...array_column($entries, 'expected')]) + self::SAME_VEHICLE_GAP_SECONDS;
+            $kept = [];
+            foreach ($candidates as $candidate) {
+                if ($candidate['route'] . '|' . $candidate['direction'] !== $key) {
+                    $kept[] = $candidate;
+                } elseif (
+                    $candidate['scheduled'] < $now->getTimestamp()
+                    || $candidate['scheduled'] > $covered
+                    || !in_array($candidate['headsign'], $headsigns, true)
+                ) {
+                    $kept[] = [...$candidate, 'liveList' => true];
+                }
+            }
+            $candidates = [...$kept, ...$entries];
+        }
+
+        return $candidates;
+    }
+
+    /**
+     * @param list<array{Candidate, array{lineCodes: list<string>, stopCodes: list<string>, seq: int,
+     *     headsign: string, strict: bool}}> $members
+     * @param array<int, list<SiriVisit>> $visitsBySource
+     * @param array<string, true> $listed vehicles already shown, so none appears twice
+     * @return list<array{Candidate, list<string>}> each live entry with the headsigns it can stand for
+     */
+    private function liveTimes(array $members, array $visitsBySource, int $now, array &$listed): array
+    {
+        $live = [];
+        $src = $members[0][0]['src'];
+        foreach ($visitsBySource[$src] ?? [] as $visit) {
+            $expected = $visit->expectedAt;
+            $vehicle = $src . '|' . $visit->lineCode . '|' . ($visit->tripRef ?? $expected);
+            if ($expected === null || $expected < $now || isset($listed[$vehicle])) {
+                continue;
+            }
+            $served = array_values(array_filter(
+                $members,
+                fn (array $member): bool => $this->siriMatcher->isUntimedVisitFor($member[1], $visit),
+            ));
+            if ($served === []) {
+                continue;
+            }
+            $listed[$vehicle] = true;
+            $entry = [
+                ...$served[0][0],
+                'scheduled' => $expected,
+                'expected' => $expected,
+                'realtime' => true,
+                'delaySeconds' => 0,
+                'liveList' => true,
+            ];
+            $live[] = [$entry, array_column(array_column($served, 0), 'headsign')];
+        }
+
+        return $live;
     }
 
     /** @return array<string, TripUpdate> */
@@ -534,7 +640,10 @@ final readonly class TransitDeparturesService
         $counts = [];
         foreach ($candidates as $candidate) {
             $key = $candidate['route'] . '|' . $candidate['direction'];
-            if ($maxPerGroup !== null && ($counts[$key] ?? 0) >= $maxPerGroup) {
+            // A live list caps its live times and the later timetable times separately.
+            $slot = $candidate['liveList'] ? $key . '|' . (int) $candidate['realtime'] : $key;
+            $limit = $candidate['liveList'] ? self::MAX_PER_LIVE_LIST : $maxPerGroup;
+            if ($maxPerGroup !== null && ($counts[$slot] ?? 0) >= $limit) {
                 continue;
             }
             if (!isset($groups[$key])) {
@@ -551,6 +660,7 @@ final readonly class TransitDeparturesService
                     'headsign' => $candidate['headsign'],
                     'directionId' => $candidate['direction'],
                     'realtime' => false,
+                    'liveList' => false,
                     'departures' => [],
                 ];
             }
@@ -558,6 +668,7 @@ final readonly class TransitDeparturesService
                 $groups[$key]['headsign'] = $candidate['headsign'];
             }
             $groups[$key]['realtime'] = $groups[$key]['realtime'] || $candidate['realtime'];
+            $groups[$key]['liveList'] = $groups[$key]['liveList'] || $candidate['liveList'];
             $groups[$key]['departures'][] = [
                 'at' => $candidate['expected'],
                 'inSeconds' => max(0, $candidate['expected'] - $now->getTimestamp()),
@@ -565,7 +676,7 @@ final readonly class TransitDeparturesService
                 'delaySeconds' => $candidate['delaySeconds'],
                 'headsign' => $candidate['headsign'],
             ];
-            $counts[$key] = ($counts[$key] ?? 0) + 1;
+            $counts[$slot] = ($counts[$slot] ?? 0) + 1;
         }
 
         foreach ($groups as &$group) {

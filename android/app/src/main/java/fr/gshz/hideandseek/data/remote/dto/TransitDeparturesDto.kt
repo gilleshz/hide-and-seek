@@ -21,6 +21,7 @@ data class DepartureGroupDto(
     val headsign: String = "",
     val directionId: Int = 0,
     val realtime: Boolean = false,
+    val liveList: Boolean = false,
     val departures: List<DepartureDto> = emptyList(),
 )
 

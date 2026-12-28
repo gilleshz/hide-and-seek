@@ -17,6 +17,7 @@ data class TransitDepartureGroup(
     val directionId: Int,
     val realtime: Boolean,
     val departures: List<TransitDeparture>,
+    val liveList: Boolean = false,
 )
 
 data class TransitDeparture(

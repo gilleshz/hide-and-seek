@@ -15,6 +15,24 @@ final readonly class SiriVisit
         public bool $cancelled = false,
         public ?int $stopSequence = null,
         public ?string $destination = null,
+        public ?string $mission = null,
+        public bool $hasAimedTime = true,
     ) {
+    }
+
+    public function atStop(string $stopCode): self
+    {
+        return new self(
+            $this->lineCode,
+            $stopCode,
+            $this->tripRef,
+            $this->aimedAt,
+            $this->expectedAt,
+            $this->cancelled,
+            $this->stopSequence,
+            $this->destination,
+            $this->mission,
+            $this->hasAimedTime,
+        );
     }
 }

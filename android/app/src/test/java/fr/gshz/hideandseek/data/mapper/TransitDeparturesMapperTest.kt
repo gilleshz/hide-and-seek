@@ -40,6 +40,13 @@ class TransitDeparturesMapperTest {
         assertEquals(emptyList<Any>(), dto.toDomain().groups)
     }
 
+    @Test
+    fun `the live list flag is mapped and defaults to false`() {
+        val dto = json.decodeFromString<StationDeparturesDto>("""{"groups":[{"liveList":true},{}]}""")
+
+        assertEquals(listOf(true, false), dto.toDomain().groups.map { it.liveList })
+    }
+
     private companion object {
         const val SAMPLE_JSON = """
             {

@@ -282,6 +282,55 @@ final class TransitDeparturesServiceTest extends TestCase
     }
 
     #[Test]
+    public function itListsUntimedVisitsAsLiveTimesFollowedByLaterTimetableTimes(): void
+    {
+        $this->writeIndex(self::GAME, [
+            // Already gone but still in the feed under its own trip ref: it must not tie the line.
+            $this->departure('1', 12 * 3600 - 120, 'T0', 0, 'Alpha'),
+            // A branch with no live visit keeps its timetable entry.
+            $this->departure('1', 12 * 3600 + 180, 'B1', 0, 'Beta'),
+            ...array_map(
+                fn (int $minute): array => $this->departure('1', 12 * 3600 + $minute * 60, "T{$minute}", 0, 'Alpha'),
+                [1, 4, 7, 10, 13, 16, 19],
+            ),
+        ]);
+        $visit = static fn (string $trip, string $time, string $status = 'onTime'): array => [
+            'MonitoredVehicleJourney' => [
+                'LineRef' => ['value' => 'STIF:Line::L1:'],
+                'DestinationName' => ['value' => 'Alpha'],
+                'FramedVehicleJourneyRef' => ['DatedVehicleJourneyRef' => "RATP:VehicleJourney::{$trip}:LOC"],
+                'MonitoredCall' => [
+                    'StopPointRef' => ['value' => 'STIF:StopPoint:Q:orig-1:'],
+                    'ExpectedDepartureTime' => "2026-10-18T{$time}+02:00",
+                    'DepartureStatus' => $status,
+                ],
+            ],
+        ];
+        $siri = $this->siriClient(new MockHttpClient(new MockResponse(json_encode([
+            'Siri' => ['ServiceDelivery' => ['StopMonitoringDelivery' => [['MonitoredStopVisit' => [
+                $visit('T0', '11:59:00'),
+                $visit('a', '12:02:00'),
+                $visit('a', '12:02:00'),
+                $visit('gone', '12:03:00', 'cancelled'),
+                $visit('b', '12:05:00'),
+                $visit('c', '12:09:00'),
+                $visit('d', '12:15:00'),
+            ]]]]],
+        ], JSON_THROW_ON_ERROR))));
+        $selection = ['source-1' => new RealtimeSelection(RealtimeProvider::SiriLite->value, 'idfm')];
+
+        $result = $this->service(siri: $siri)->forStation(self::GAME, self::STATION, $selection, $this->now());
+
+        $group = $result['groups'][0];
+        self::assertTrue($group['liveList']);
+        self::assertSame(
+            [[120, true], [180, false], [300, true], [540, true], [780, false], [960, false]],
+            array_map(static fn (array $d): array => [$d['inSeconds'], $d['realtime']], $group['departures']),
+        );
+        self::assertSame([0], array_values(array_unique(array_column($group['departures'], 'delaySeconds'))));
+    }
+
+    #[Test]
     public function itFallsBackToTheScheduleWhenTheOnlyVisitIsTheWrongDirection(): void
     {
         $this->writeIndex(

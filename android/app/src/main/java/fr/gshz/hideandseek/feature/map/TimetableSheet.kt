@@ -65,6 +65,7 @@ private const val FULL_DAY_MAX_HEIGHT_FRACTION = 0.9f
 private const val SECONDS_PER_MINUTE = 60
 private const val SECONDS_PER_HOUR = 3600
 private const val PAST_ALPHA = 0.5f
+private const val TIMES_SEPARATOR = " · "
 
 private val stationTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 
@@ -311,6 +312,10 @@ private fun TimetableGroup(
             hasAlert = alerts.alertsForLine(group.lineRef).isNotEmpty(),
             onAlertsTapped = { onLineAlertsTapped(group.lineRef) },
         )
+        if (group.liveList) {
+            LiveListRows(group = group, timezone = timezone)
+            return@Column
+        }
         group.departures.forEach { departure ->
             DepartureRow(
                 departure = departure,
@@ -320,6 +325,42 @@ private fun TimetableGroup(
         }
     }
 }
+
+/** Live times as sent, then the timetable times that follow them. No delay: no trip is known. */
+@Composable
+private fun LiveListRows(group: TransitDepartureGroup, timezone: String) {
+    val (live, later) = group.departures.partition { it.realtime }
+    if (live.isNotEmpty()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            LiveDot()
+            Text(
+                text = live.map { relativeLabel(it.inSeconds) + headsignSuffix(it, group) }
+                    .joinToString(TIMES_SEPARATOR),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+    if (later.isNotEmpty()) {
+        Text(
+            text = stringResource(R.string.timetable_later),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = later.map { formatDepartureTime(it.at, timezone) + headsignSuffix(it, group) }
+                .joinToString(TIMES_SEPARATOR),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private fun headsignSuffix(departure: TransitDeparture, group: TransitDepartureGroup): String =
+    if (departure.headsign.isBlank() || departure.headsign == group.headsign) "" else " (${departure.headsign})"
 
 @Composable
 private fun TimetableGroupHeader(

@@ -72,7 +72,7 @@ final class SiriAlertsParser
         }
         $channel = self::ref($situation['ReasonName'] ?? null);
         $validity = self::many($situation['ValidityPeriod'] ?? null);
-        $firstValidity = is_array($validity[0] ?? null) ? $validity[0] : [];
+        $period = self::currentPeriod($validity);
         $affects = is_array($situation['Affects'] ?? null) ? $situation['Affects'] : [];
         $body = $situation['Description'] ?? ($situation['Detail'] ?? null);
 
@@ -85,10 +85,35 @@ final class SiriAlertsParser
             lineRefs: self::affectedLineRefs($affects),
             routeIds: [],
             stopIds: self::affectedStopRefs($affects),
-            validFrom: self::timestamp($firstValidity['StartTime'] ?? null),
-            validUntil: self::timestamp($firstValidity['EndTime'] ?? null),
+            validFrom: self::timestamp($period['StartTime'] ?? null),
+            validUntil: self::timestamp($period['EndTime'] ?? null),
             source: $source,
         );
+    }
+
+    /**
+     * The first window not yet over, so a recurring disruption survives its first occurrence.
+     *
+     * @param list<mixed> $periods
+     *
+     * @return array<mixed>
+     */
+    private static function currentPeriod(array $periods): array
+    {
+        $now = time();
+        $current = [];
+        foreach ($periods as $period) {
+            if (!is_array($period)) {
+                continue;
+            }
+            $current = $period;
+            $end = self::timestamp($period['EndTime'] ?? null);
+            if ($end === null || $end >= $now) {
+                break;
+            }
+        }
+
+        return $current;
     }
 
     /**

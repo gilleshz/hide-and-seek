@@ -121,6 +121,9 @@ final readonly class SiriProfileRegistry
             cities: $this->stringList($raw['cities'] ?? null),
             cityOptional: ($raw['city_optional'] ?? false) === true,
             alertsEndpoint: $alertsEndpoint,
+            areaRefTemplate: $this->nullableText($raw['area_ref'] ?? null),
+            stationStopPattern: $this->nullableText($raw['station_stop'] ?? null),
+            modeStopPattern: $this->nullableText($raw['mode_stop'] ?? null),
         );
     }
 

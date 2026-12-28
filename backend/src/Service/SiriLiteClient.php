@@ -23,7 +23,8 @@ final readonly class SiriLiteClient
     private const int ESTIMATED_TIMETABLE_TTL_SECONDS = 30;
     private const int FAILURE_TTL_SECONDS = 60;
     private const float TOTAL_BUDGET_SECONDS = 4.0;
-    private const int MAX_STOP_MONITORING_REFS = 4;
+    private const float MIN_FAIR_TIMEOUT_SECONDS = 1.0;
+    private const int MAX_STOP_MONITORING_REFS = 8;
     private const int MAX_ESTIMATED_TIMETABLE_LINES = 8;
     private const int MAX_BYTES = 32 * 1024 * 1024;
     private const float TIMEOUT_SECONDS = 5.0;
@@ -75,25 +76,48 @@ final readonly class SiriLiteClient
     }
 
     /**
+     * Station-wide areas are asked first; the individual platforms and mode areas are only asked
+     * when the station has none or it answers nothing. Every ref of a group is merged, because
+     * each one covers a different platform.
+     *
      * @param list<string> $stopIds
      *
      * @return list<SiriVisit>
      */
     private function stopMonitoringVisits(SiriProfile $profile, array $stopIds, float $deadline): array
     {
-        foreach ($this->refs($stopIds, self::MAX_STOP_MONITORING_REFS) as $stopId) {
-            if (microtime(true) >= $deadline) {
-                break;
+        $stops = $this->refs($stopIds, PHP_INT_MAX);
+        $stations = array_values(array_filter($stops, $profile->isStationStop(...)));
+        $visits = [];
+        foreach ([$stations, array_values(array_diff($stops, $stations))] as $group) {
+            foreach (array_slice($group, 0, self::MAX_STOP_MONITORING_REFS) as $stopId) {
+                if (microtime(true) >= $deadline) {
+                    break;
+                }
+                $visits = [...$visits, ...$this->monitoredVisits($profile, $stopId, $deadline)];
             }
-            $query = $profile->query;
-            $query['MonitoringRef'] = $profile->stopRef($stopId) ?? $stopId;
-            $visits = $this->fetch($profile, $query, true, $deadline);
             if ($visits !== []) {
-                return $visits;
+                break;
             }
         }
 
-        return [];
+        return $visits;
+    }
+
+    /** @return list<SiriVisit> */
+    private function monitoredVisits(SiriProfile $profile, string $stopId, float $deadline): array
+    {
+        $areaRef = $profile->isStationStop($stopId) || $profile->isModeStop($stopId)
+            ? $profile->areaRef($stopId)
+            : null;
+        $query = $profile->query;
+        $query['MonitoringRef'] = $areaRef ?? $profile->stopRef($stopId) ?? $stopId;
+        $visits = $this->fetch($profile, $query, true, $deadline);
+
+        // Area replies name quays the timetable may not list; they belong to the stop asked for.
+        return $areaRef === null
+            ? $visits
+            : array_map(static fn (SiriVisit $visit): SiriVisit => $visit->atStop($stopId), $visits);
     }
 
     /**
@@ -153,7 +177,7 @@ final readonly class SiriLiteClient
             function (ItemInterface $item) use ($profile, $url, $ttl, $stopMonitoring, $deadline): array {
                 $remaining = $deadline - microtime(true);
                 if ($remaining <= 0.0) {
-                    $item->expiresAfter(self::FAILURE_TTL_SECONDS);
+                    $item->expiresAfter(0);
 
                     return [];
                 }
@@ -180,7 +204,8 @@ final readonly class SiriLiteClient
 
                     return $visits;
                 } catch (\Throwable $e) {
-                    $item->expiresAfter(self::FAILURE_TTL_SECONDS);
+                    // A request squeezed by the board's deadline says nothing about the operator.
+                    $item->expiresAfter($remaining < self::MIN_FAIR_TIMEOUT_SECONDS ? 0 : self::FAILURE_TTL_SECONDS);
                     $this->logger->warning('SIRI fetch failed for profile {profile} at {host}: {error}', [
                         'profile' => $profile->key,
                         'host' => $this->hostOf($profile->endpoint),
@@ -305,11 +330,11 @@ final readonly class SiriLiteClient
         }
         $expectedAt = $this->timestamp($call['ExpectedDepartureTime'] ?? null)
             ?? $this->timestamp($call['ExpectedArrivalTime'] ?? null);
-        // Operators such as CTS only publish expected times in estimated-timetable calls; without
-        // an aimed time the visit would be dropped, so the expected time stands in for it.
-        $aimedAt = $this->timestamp($call['AimedDepartureTime'] ?? null)
-            ?? $this->timestamp($call['AimedArrivalTime'] ?? null)
-            ?? $expectedAt;
+        // CTS and the IDFM metro publish expected times only; the expected time stands in for the
+        // aimed one so the visit is kept, and hasAimedTime records that it cannot be matched on time.
+        $scheduledAt = $this->timestamp($call['AimedDepartureTime'] ?? null)
+            ?? $this->timestamp($call['AimedArrivalTime'] ?? null);
+        $aimedAt = $scheduledAt ?? $expectedAt;
         if ($lineCode === '' || $stopCode === '' || $aimedAt === null) {
             return null;
         }
@@ -323,6 +348,8 @@ final readonly class SiriLiteClient
             cancelled: $this->cancelled($journey, $call),
             stopSequence: $this->sequence($call['Order'] ?? $call['StopSequence'] ?? null),
             destination: $this->destination($journey, $call),
+            mission: $this->destinationText($journey['JourneyNote'] ?? null) ?: null,
+            hasAimedTime: $scheduledAt !== null,
         );
     }
 

@@ -27,6 +27,10 @@ parameters:
                 name: apiKey
                 value: '%env(default::PRIM_API_KEY)%'
             stop_ref: 'STIF:StopPoint:Q:{code}:'
+            # Station-wide areas answer for every platform; mode areas (RER, rail) for one mode.
+            area_ref: 'STIF:StopArea:SP:{code}:'
+            station_stop: '/^IDFM:7\d{4}$/'
+            mode_stop: '/^IDFM:monomodalStopPlace:/'
             aliases: ['IDFM', 'RATP', 'Transilien', 'Île-de-France']
             cities: ['Paris', 'Île-de-France']
             city_optional: true
@@ -40,7 +44,7 @@ parameters:
                 password: ''
             query:
                 GetStopIdInsteadOfStopCode: 'true'
-            line_ref: '{code}'
+            line_ref: '{number}'
             alerts_endpoint: 'https://api.cts-strasbourg.eu/v1/siri/2.0/general-message'
             aliases: ['CTS']
             cities: ['Strasbourg']

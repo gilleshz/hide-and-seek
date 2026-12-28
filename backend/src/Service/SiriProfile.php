@@ -28,12 +28,32 @@ final readonly class SiriProfile
         public array $cities = [],
         public bool $cityOptional = false,
         public ?string $alertsEndpoint = null,
+        public ?string $areaRefTemplate = null,
+        public ?string $stationStopPattern = null,
+        public ?string $modeStopPattern = null,
     ) {
     }
 
     public function stopRef(string $ref): ?string
     {
         return $this->applyTemplate($this->stopRefTemplate, $ref);
+    }
+
+    public function areaRef(string $ref): ?string
+    {
+        return $this->applyTemplate($this->areaRefTemplate, $ref);
+    }
+
+    /** A stop id naming an area that covers every platform of the station. */
+    public function isStationStop(string $ref): bool
+    {
+        return $this->stationStopPattern !== null && preg_match($this->stationStopPattern, trim($ref)) === 1;
+    }
+
+    /** A stop id naming an area that covers the platforms of one mode. */
+    public function isModeStop(string $ref): bool
+    {
+        return $this->modeStopPattern !== null && preg_match($this->modeStopPattern, trim($ref)) === 1;
     }
 
     public function lineRef(string $ref): ?string
@@ -43,8 +63,12 @@ final readonly class SiriProfile
 
     private function applyTemplate(?string $template, string $ref): ?string
     {
-        return $template === null
-            ? null
-            : str_replace(['{id}', '{code}'], [trim($ref), SiriRef::code($ref)], $template);
+        if ($template === null) {
+            return null;
+        }
+        $code = SiriRef::code($ref);
+        $number = ltrim($code, '0') ?: $code;
+
+        return str_replace(['{id}', '{code}', '{number}'], [trim($ref), $code, $number], $template);
     }
 }

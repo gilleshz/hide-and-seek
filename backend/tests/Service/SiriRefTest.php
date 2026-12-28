@@ -21,6 +21,10 @@ final class SiriRefTest extends TestCase
         self::assertSame('21000', SiriRef::code('21000'));
         self::assertSame('C01624', SiriRef::code('IDFM:C01624'));
         self::assertSame('T1', SiriRef::code('TCL:Line::T1:'));
+        self::assertSame(
+            'e57c27af-0885-4bbd-9c07-826e91fcd59f',
+            SiriRef::code('SNCF:VehicleJourney::e57c27af-0885-4bbd-9c07-826e91fcd59f:LOC'),
+        );
         self::assertSame('', SiriRef::code('::'));
     }
 

@@ -173,6 +173,7 @@
     <string name="timetable_live">Live</string>
     <string name="timetable_full_day">Ganzer Tag</string>
     <string name="timetable_now">Jetzt</string>
+    <string name="timetable_later">Später (Fahrplan)</string>
     <string name="timetable_in_minutes">in <xliff:g>%1$d</xliff:g> Min.</string>
     <string name="timetable_in_hours_minutes">in <xliff:g>%1$d</xliff:g> Std. <xliff:g>%2$d</xliff:g> Min.</string>
     <string name="timetable_due">jetzt</string>

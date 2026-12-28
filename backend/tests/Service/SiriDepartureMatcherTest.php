@@ -257,6 +257,43 @@ final class SiriDepartureMatcherTest extends TestCase
         ], [$tclVisit]));
     }
 
+    #[Test]
+    public function itMatchesAnRerMissionCodeHeadsign(): void
+    {
+        $visit = new SiriVisit('L1', 'orig-1', null, self::SCHEDULED, self::SCHEDULED + 60, false, 57, 'Antony', 'PIPA');
+        $matcher = new SiriDepartureMatcher();
+
+        self::assertSame(
+            self::SCHEDULED + 60,
+            $matcher->match($this->candidate(headsign: 'PIPA', strict: true), [$visit]),
+        );
+        self::assertNull($matcher->match($this->candidate(headsign: 'ELSO', strict: true), [$visit]));
+    }
+
+    #[Test]
+    public function itTrustsAnExactTripRefOverAnAbbreviatedHeadsign(): void
+    {
+        $destination = "Gare Centrale via Musée d'Art Moderne et Gallia";
+        $visit = new SiriVisit('L1', 'orig-1', 'T1', self::SCHEDULED, self::SCHEDULED + 60, false, null, $destination);
+
+        $match = new SiriDepartureMatcher()->match(
+            $this->candidate(headsign: 'Gare Centrale via Musée Art Mod./Gallia', strict: true),
+            [$visit],
+        );
+
+        self::assertSame(self::SCHEDULED + 60, $match);
+    }
+
+    #[Test]
+    public function itNeverPinsAnUntimedVisitToATripByProximity(): void
+    {
+        $visit = new SiriVisit('L1', 'orig-1', null, self::SCHEDULED, self::SCHEDULED, hasAimedTime: false);
+        $matcher = new SiriDepartureMatcher();
+
+        self::assertNull($matcher->match($this->candidate(), [$visit]));
+        self::assertTrue($matcher->isUntimedVisitFor($this->candidate(), $visit));
+    }
+
     /**
      * @return array{
      *     lineCodes: list<string>,

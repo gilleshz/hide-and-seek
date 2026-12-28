@@ -173,6 +173,7 @@
     <string name="timetable_live">En direct</string>
     <string name="timetable_full_day">Journée complète</string>
     <string name="timetable_now">Maintenant</string>
+    <string name="timetable_later">Ensuite (horaires prévus)</string>
     <string name="timetable_in_minutes">dans <xliff:g>%1$d</xliff:g> min</string>
     <string name="timetable_in_hours_minutes">dans <xliff:g>%1$d</xliff:g> h <xliff:g>%2$d</xliff:g> min</string>
     <string name="timetable_due">imminent</string>
