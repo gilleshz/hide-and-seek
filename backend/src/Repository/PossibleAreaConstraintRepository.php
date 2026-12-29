@@ -867,6 +867,24 @@ class PossibleAreaConstraintRepository extends ServiceEntityRepository
         ]);
     }
 
+    /**
+     * Stores a MultiPolygon of touching parts as their dissolved union.
+     *
+     * @param array<string, string|int>|null $labelArgs
+     */
+    public function insertUnionConstraint(Round $round, string $geoJson, string $label, ?string $labelKey = null, ?array $labelArgs = null): void
+    {
+        $union = $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT ST_AsGeoJSON(ST_UnaryUnion(ST_GeomFromGeoJSON(:geoJson)), 15)',
+            ['geoJson' => $geoJson],
+        );
+        if (!is_string($union)) {
+            throw new \LogicException('Constraint union produced no geometry.');
+        }
+
+        $this->insertConstraintFromGeoJson($round, $union, $label, $labelKey, $labelArgs);
+    }
+
     public function buildDiskGeoJson(
         Game $game,
         float $centerLat,

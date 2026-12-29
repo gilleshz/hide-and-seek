@@ -15,13 +15,19 @@ use App\Enum\QuestionCategory;
 use App\Enum\ThermometerResult;
 use App\Repository\PossibleAreaConstraintRepository;
 use App\Service\MercureJwtService;
+use App\Service\OutboundHttpFetcher;
+use App\Service\OutboundUrlGuard;
 use App\Service\PossibleAreaService;
+use App\Service\WeatherService;
 use App\Tests\Fake\FakeMercureHub;
 use App\Tests\Support\IdentityFactory;
 use LongitudeOne\Spatial\PHP\Types\Geography\Point;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\HttpClient\MockHttpClient;
 
 #[CoversClass(PossibleAreaService::class)]
 final class PossibleAreaServiceTest extends TestCase
@@ -51,7 +57,7 @@ final class PossibleAreaServiceTest extends TestCase
                 self::stringContains('Radar'),
             );
 
-        $service = new PossibleAreaService($constraints, new MercureJwtService(self::SECRET, 'https://jetlag.test'), new FakeMercureHub());
+        $service = new PossibleAreaService($constraints, new MercureJwtService(self::SECRET, 'https://jetlag.test'), new FakeMercureHub(), $this->weather());
         $service->computeAfterReveal($question, new Point(0.0, 0.0));
     }
 
@@ -79,7 +85,7 @@ final class PossibleAreaServiceTest extends TestCase
                 self::stringContains('no'),
             );
 
-        $service = new PossibleAreaService($constraints, new MercureJwtService(self::SECRET, 'https://jetlag.test'), new FakeMercureHub());
+        $service = new PossibleAreaService($constraints, new MercureJwtService(self::SECRET, 'https://jetlag.test'), new FakeMercureHub(), $this->weather());
         $service->computeAfterReveal($question, new Point(0.0, 0.0));
     }
 
@@ -107,7 +113,7 @@ final class PossibleAreaServiceTest extends TestCase
                 self::stringContains('hotter'),
             );
 
-        $service = new PossibleAreaService($constraints, new MercureJwtService(self::SECRET, 'https://jetlag.test'), new FakeMercureHub());
+        $service = new PossibleAreaService($constraints, new MercureJwtService(self::SECRET, 'https://jetlag.test'), new FakeMercureHub(), $this->weather());
         $service->computeAfterReveal($question, new Point(0.0, 0.0));
     }
 
@@ -135,7 +141,7 @@ final class PossibleAreaServiceTest extends TestCase
                 self::stringContains('colder'),
             );
 
-        $service = new PossibleAreaService($constraints, new MercureJwtService(self::SECRET, 'https://jetlag.test'), new FakeMercureHub());
+        $service = new PossibleAreaService($constraints, new MercureJwtService(self::SECRET, 'https://jetlag.test'), new FakeMercureHub(), $this->weather());
         $service->computeAfterReveal($question, new Point(0.0, 0.0));
     }
 
@@ -155,7 +161,7 @@ final class PossibleAreaServiceTest extends TestCase
         $constraints = $this->createMock(PossibleAreaConstraintRepository::class);
         $constraints->expects(self::never())->method(self::anything());
 
-        $service = new PossibleAreaService($constraints, new MercureJwtService(self::SECRET, 'https://jetlag.test'), new FakeMercureHub());
+        $service = new PossibleAreaService($constraints, new MercureJwtService(self::SECRET, 'https://jetlag.test'), new FakeMercureHub(), $this->weather());
         $service->computeAfterReveal($question, new Point(0.0, 0.0));
     }
 
@@ -187,7 +193,7 @@ final class PossibleAreaServiceTest extends TestCase
                 ['result' => 'same'],
             );
 
-        $service = new PossibleAreaService($constraints, new MercureJwtService(self::SECRET, 'https://jetlag.test'), new FakeMercureHub());
+        $service = new PossibleAreaService($constraints, new MercureJwtService(self::SECRET, 'https://jetlag.test'), new FakeMercureHub(), $this->weather());
         $service->computeAfterReveal($question, new Point(0.0, 0.0));
     }
 
@@ -201,7 +207,7 @@ final class PossibleAreaServiceTest extends TestCase
         $constraints->method('computeSearchAreas')
             ->willReturn(['searchArea' => null, 'stationArea' => null, 'stationBand' => null]);
 
-        $service = new PossibleAreaService($constraints, new MercureJwtService(self::SECRET, 'https://jetlag.test'), new FakeMercureHub());
+        $service = new PossibleAreaService($constraints, new MercureJwtService(self::SECRET, 'https://jetlag.test'), new FakeMercureHub(), $this->weather());
 
         self::assertSame(
             ['searchArea' => null, 'stationArea' => null, 'stationBand' => null],
@@ -219,7 +225,7 @@ final class PossibleAreaServiceTest extends TestCase
                 'stationArea' => '{"type":"Polygon"}',
                 'stationBand' => '{"type":"Polygon"}',
             ]);
-        $service = new PossibleAreaService($constraints, new MercureJwtService(self::SECRET, 'https://jetlag.test'), new FakeMercureHub());
+        $service = new PossibleAreaService($constraints, new MercureJwtService(self::SECRET, 'https://jetlag.test'), new FakeMercureHub(), $this->weather());
 
         $game = new Game('Berlin', GameSize::Small, Edition::Metric);
         $round = new Round($game);
@@ -246,6 +252,15 @@ final class PossibleAreaServiceTest extends TestCase
                 'stationBand' => '{"type":"Polygon"}',
             ],
             $service->computeSearchAreas($round, 500.0),
+        );
+    }
+
+    private function weather(): WeatherService
+    {
+        return new WeatherService(
+            new OutboundHttpFetcher(new MockHttpClient(), new OutboundUrlGuard(), new NullLogger()),
+            new NullLogger(),
+            new ArrayAdapter(),
         );
     }
 }

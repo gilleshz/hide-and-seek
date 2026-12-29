@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowColumn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -535,24 +536,6 @@ internal fun MapContent(
                 }
             }
         },
-        floatingActionButton = {
-            if (!timetableState.isVisible) {
-                MapFabColumn(
-                    uiState = uiState,
-                    actions = actions,
-                    navigation = navigation,
-                    onEndRoundClick = { frozenHidingSeconds.value = uiState.roundTimerSeconds ?: 0L },
-                    onEnterDrawing = drawingActions.onEnterDrawing,
-                    fabActions = MapFabActions(
-                        onRecenter = { recenterCounter.value++ },
-                        onEnterSimulation = onEnterSimulation,
-                        onStyleSelected = onStyleSelected,
-                        onEnterTimeTrapPlacement = trapActions.onEnterPlacement,
-                        onBrowsePois = browseActions.onOpen,
-                    ),
-                )
-            }
-        },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             MapContentLayout(
@@ -584,6 +567,24 @@ internal fun MapContent(
                 ),
             )
             RandomTargetCard(uiState, Modifier.align(Alignment.TopCenter))
+            // In the content box rather than Scaffold's slot, so the buttons know how much height they have.
+            if (!timetableState.isVisible) {
+                MapFabColumn(
+                    uiState = uiState,
+                    actions = actions,
+                    navigation = navigation,
+                    onEndRoundClick = { frozenHidingSeconds.value = uiState.roundTimerSeconds ?: 0L },
+                    onEnterDrawing = drawingActions.onEnterDrawing,
+                    fabActions = MapFabActions(
+                        onRecenter = { recenterCounter.value++ },
+                        onEnterSimulation = onEnterSimulation,
+                        onStyleSelected = onStyleSelected,
+                        onEnterTimeTrapPlacement = trapActions.onEnterPlacement,
+                        onBrowsePois = browseActions.onOpen,
+                    ),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.md),
+                )
+            }
         }
     }
     uiState.pendingTrapDetection?.let { trap ->
@@ -1016,13 +1017,19 @@ private fun MapFabColumn(
     onEndRoundClick: () -> Unit,
     onEnterDrawing: () -> Unit = {},
     fabActions: MapFabActions = MapFabActions(),
+    modifier: Modifier = Modifier,
 ) {
     val showingDeletePrompt = uiState.side == Side.Seeker && uiState.selectedManualConstraintUuid != null
     val hidden = uiState.isPlacingZone || uiState.isPlacingTimeTrap ||
         uiState.simulation != null || uiState.poiBrowse != null || uiState.drawing.isActive
     if (hidden || showingDeletePrompt) return
     val styles = remember(uiState) { availableMapStyles(uiState) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) {
+    // Wraps into a second column when the screen is too short for one, as in landscape.
+    FlowColumn(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         if (uiState.side == Side.Seeker) {
             FloatingActionButton(onClick = { fabActions.onEnterSimulation(QuestionCategory.Radar) }) {
                 Icon(Icons.Filled.QuestionMark, contentDescription = stringResource(R.string.map_open_questions))
@@ -1042,6 +1049,7 @@ private fun MapFabColumn(
         if (styles.size > 1) {
             MapStyleSwitcher(styles = styles, onStyleSelected = fabActions.onStyleSelected)
         }
+        CompassFab(uiState)
         FloatingActionButton(onClick = fabActions.onRecenter) {
             Icon(Icons.Filled.MyLocation, contentDescription = stringResource(R.string.map_recenter_button))
         }

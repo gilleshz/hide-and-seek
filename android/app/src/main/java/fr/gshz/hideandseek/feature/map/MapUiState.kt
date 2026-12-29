@@ -1,25 +1,25 @@
 package fr.gshz.hideandseek.feature.map
 
 import fr.gshz.hideandseek.core.model.ErrorType
-import fr.gshz.hideandseek.domain.model.MatchingCoordinate
-import fr.gshz.hideandseek.domain.model.WeatherMetric
-import fr.gshz.hideandseek.domain.model.UsedOption
 import fr.gshz.hideandseek.domain.model.AskedQuestion
 import fr.gshz.hideandseek.domain.model.ConstraintMode
+import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.Edition
 import fr.gshz.hideandseek.domain.model.GameSize
 import fr.gshz.hideandseek.domain.model.HidingZone
 import fr.gshz.hideandseek.domain.model.LocationUpdate
 import fr.gshz.hideandseek.domain.model.ManualConstraint
+import fr.gshz.hideandseek.domain.model.MatchingCoordinate
 import fr.gshz.hideandseek.domain.model.PhotoTarget
 import fr.gshz.hideandseek.domain.model.QuestionCategory
 import fr.gshz.hideandseek.domain.model.QuestionStatus
 import fr.gshz.hideandseek.domain.model.RoundStatus
-import fr.gshz.hideandseek.domain.model.CustomRule
 import fr.gshz.hideandseek.domain.model.SeekerMarker
 import fr.gshz.hideandseek.domain.model.Side
 import fr.gshz.hideandseek.domain.model.TimeTrap
 import fr.gshz.hideandseek.domain.model.TransitLine
+import fr.gshz.hideandseek.domain.model.UsedOption
+import fr.gshz.hideandseek.domain.model.WeatherMetric
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -61,6 +61,7 @@ data class SimulationState(
     val locationPermissionMissing: Boolean = false,
     val photoTarget: PhotoTarget? = null,
     val weatherMetric: WeatherMetric? = null,
+    val weatherSpread: WeatherSpread? = null,
     val thermometerTraveledMeters: Double? = null,
     val transitLineSelected: Boolean = false,
     val stationNameLengthSelected: Boolean = false,

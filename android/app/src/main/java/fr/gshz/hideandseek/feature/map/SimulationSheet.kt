@@ -198,7 +198,10 @@ private fun SimCategoryContent(
         QuestionCategory.Matching -> MatchingContent(state, gameSize, actions, askedQuestions, rules)
         QuestionCategory.Tentacles -> TentaclesContent(state, gameSize, actions, askedQuestions, rules.used)
         QuestionCategory.Photos -> PhotosContent(state, edition, gameSize, actions, askedQuestions, rules)
-        QuestionCategory.Weather -> WeatherContent(state.weatherMetric, rules.used, actions.onSetWeatherMetric)
+        QuestionCategory.Weather -> {
+            WeatherContent(state.weatherMetric, rules.used, actions.onSetWeatherMetric)
+            WeatherLegend(state, edition)
+        }
     }
 }
 

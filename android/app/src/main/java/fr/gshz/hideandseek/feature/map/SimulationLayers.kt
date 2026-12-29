@@ -2,6 +2,7 @@ package fr.gshz.hideandseek.feature.map
 
 import org.json.JSONObject
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
@@ -17,6 +18,8 @@ private const val SIMULATION_FILL_OPACITY = 0.15f
 private const val SIMULATION_LINE_COLOR = "#3B82F6"
 private const val SIMULATION_LINE_WIDTH = 2.5f
 private const val SIMULATION_LINE_OPACITY = 0.8f
+private const val COLOR_PROPERTY = "color"
+private const val WEATHER_FILL_OPACITY = 0.5f
 private const val EMPTY_COLLECTION = """{"type":"FeatureCollection","features":[]}"""
 
 internal fun Style.ensureSimulationLayer() {
@@ -24,18 +27,28 @@ internal fun Style.ensureSimulationLayer() {
     addSource(GeoJsonSource(SIMULATION_SOURCE_ID))
     addLayer(
         FillLayer(SIMULATION_FILL_LAYER_ID, SIMULATION_SOURCE_ID).withProperties(
-            PropertyFactory.fillColor(SIMULATION_FILL_COLOR),
-            PropertyFactory.fillOpacity(SIMULATION_FILL_OPACITY),
+            // Weather squares carry their own colour; every other shape is the one blue outline.
+            PropertyFactory.fillColor(
+                Expression.coalesce(Expression.get(COLOR_PROPERTY), Expression.literal(SIMULATION_FILL_COLOR)),
+            ),
+            PropertyFactory.fillOpacity(byColor(WEATHER_FILL_OPACITY, SIMULATION_FILL_OPACITY)),
+            PropertyFactory.fillAntialias(false),
         ),
     )
     addLayer(
         LineLayer(SIMULATION_LINE_LAYER_ID, SIMULATION_SOURCE_ID).withProperties(
             PropertyFactory.lineColor(SIMULATION_LINE_COLOR),
             PropertyFactory.lineWidth(SIMULATION_LINE_WIDTH),
-            PropertyFactory.lineOpacity(SIMULATION_LINE_OPACITY),
+            PropertyFactory.lineOpacity(byColor(0f, SIMULATION_LINE_OPACITY)),
         ),
     )
 }
+
+private fun byColor(coloured: Float, plain: Float): Expression = Expression.switchCase(
+    Expression.has(COLOR_PROPERTY),
+    Expression.literal(coloured),
+    Expression.literal(plain),
+)
 
 internal fun Style.updateSimulationSource(geoJson: String?) {
     val source = getSource(SIMULATION_SOURCE_ID) as? GeoJsonSource ?: return

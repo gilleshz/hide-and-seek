@@ -24,6 +24,7 @@ readonly class PossibleAreaService
         private PossibleAreaConstraintRepository $constraints,
         private MercureJwtService $mercure,
         private HubInterface $hub,
+        private WeatherService $weather,
     ) {
     }
 
@@ -111,7 +112,7 @@ readonly class PossibleAreaService
             QuestionCategory::Measuring => $this->computeMeasuringConstraint($question),
             QuestionCategory::Tentacles => $this->computeTentaclesConstraint($question, $hiderPoint),
             QuestionCategory::Photos => null, // manual photo-into-chat, no geometry constraint
-            QuestionCategory::Weather => null, // no map shading yet
+            QuestionCategory::Weather => $this->computeWeatherConstraint($question),
         };
 
         $round = $question->getRound();
@@ -149,6 +150,25 @@ readonly class PossibleAreaService
             label: $label,
             labelKey: $labelKey,
             labelArgs: $labelArgs,
+        );
+    }
+
+    private function computeWeatherConstraint(AskedQuestion $question): void
+    {
+        $snapshot = $question->getWeatherSnapshot();
+        $seekerValue = $question->getWeatherSeekerValue();
+        $answer = $question->getWeatherAnswer();
+        $metric = $question->getWeatherMetric();
+        if ($snapshot === null || $seekerValue === null || $answer === null || $metric === null) {
+            throw new \LogicException('Weather question is missing its snapshot or answer.');
+        }
+
+        $this->constraints->insertUnionConstraint(
+            round: $question->getRound(),
+            geoJson: $this->weather->answerAreaGeoJson($snapshot, $seekerValue, $answer),
+            label: sprintf('Weather (%s): %s', $metric->value, $answer->value),
+            labelKey: 'constraint.weather',
+            labelArgs: ['metric' => $metric->value, 'result' => $answer->value],
         );
     }
 

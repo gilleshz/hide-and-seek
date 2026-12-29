@@ -1,6 +1,8 @@
 package fr.gshz.hideandseek.domain.repository
 
 import fr.gshz.hideandseek.data.remote.dto.FeatureDto
+import fr.gshz.hideandseek.domain.model.WeatherGrid
+import fr.gshz.hideandseek.domain.model.WeatherMetric
 
 data class QuestionPreviewRequest(
     val roundUuid: String,
@@ -30,4 +32,5 @@ data class QuestionPreviewResult(
 interface QuestionPreviewRepository {
     suspend fun preview(request: QuestionPreviewRequest): QuestionPreviewResult
     suspend fun getFeatures(url: String): List<FeatureDto>
+    suspend fun weatherGrid(roundUuid: String, metric: WeatherMetric): WeatherGrid
 }

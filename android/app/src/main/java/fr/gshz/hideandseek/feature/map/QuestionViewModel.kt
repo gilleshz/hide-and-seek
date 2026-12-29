@@ -7,11 +7,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.gshz.hideandseek.core.data.ConnectionStore
 import fr.gshz.hideandseek.core.model.ErrorType
 import fr.gshz.hideandseek.core.model.PlayerSession
-import fr.gshz.hideandseek.core.util.serverErrorArgs
 import fr.gshz.hideandseek.core.util.isSessionExpired
+import fr.gshz.hideandseek.core.util.serverErrorArgs
 import fr.gshz.hideandseek.core.util.serverErrorKey
 import fr.gshz.hideandseek.core.util.toErrorType
-import fr.gshz.hideandseek.domain.model.UsedOption
 import fr.gshz.hideandseek.domain.model.AskedQuestion
 import fr.gshz.hideandseek.domain.model.DeviceLocation
 import fr.gshz.hideandseek.domain.model.Edition
@@ -22,14 +21,13 @@ import fr.gshz.hideandseek.domain.model.QuestionCategory
 import fr.gshz.hideandseek.domain.model.QuestionStatus
 import fr.gshz.hideandseek.domain.model.ThermometerAskRequest
 import fr.gshz.hideandseek.domain.model.TransitLine
+import fr.gshz.hideandseek.domain.model.UsedOption
 import fr.gshz.hideandseek.domain.repository.LocationRepository
 import fr.gshz.hideandseek.domain.repository.PossibleAreaData
 import fr.gshz.hideandseek.domain.repository.PossibleAreaRepository
 import fr.gshz.hideandseek.domain.repository.QuestionPreviewRepository
 import fr.gshz.hideandseek.domain.repository.QuestionPreviewRequest
 import fr.gshz.hideandseek.domain.repository.QuestionRepository
-import java.io.IOException
-import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -48,11 +46,13 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
-import kotlin.math.roundToInt
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import retrofit2.HttpException
+import java.io.IOException
+import javax.inject.Inject
+import kotlin.math.roundToInt
 
 /**
  * The question sheet (ask and preview), the questions poll and the possible-area boundary: one concern
@@ -170,6 +170,16 @@ class QuestionViewModel @Inject constructor(
     init {
         seedOutstandingQuestion()
         observeGpsForAskPreview()
+        viewModelScope.launch {
+            simulationState.showWeatherOverlay(
+                seeker = selfGps,
+                fetch = { metric ->
+                    sessionEvents.sessionRepository.currentSession()
+                        ?.let { questionSources.questionPreviewRepository.weatherGrid(it.roundUuid, metric) }
+                },
+                onHttpError = sessionEvents::handleSessionExpiry,
+            )
+        }
         observeChatQuestionEvents()
         observeSessionChanges()
         viewModelScope.launch {
@@ -913,6 +923,8 @@ private fun buildSimGeoJson(state: SimulationState, seeker: ZonePin): String? = 
     }
     QuestionCategory.Measuring, QuestionCategory.Matching, QuestionCategory.Tentacles ->
         state.previewGeoJson
+    // Filled by the overlay loader once the grid is in.
+    QuestionCategory.Weather -> state.previewGeoJson
     else -> null
 }
 

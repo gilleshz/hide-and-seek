@@ -40,6 +40,7 @@ final class Group
     public const string LEAVE_READ = 'leave:read';
     public const string LEAVE_WRITE = 'leave:write';
     public const string GAME_DELETE_WRITE = 'game:delete:write';
+    public const string WEATHER_PREVIEW_READ = 'weather-preview:read';
     public const string QUESTION_PREVIEW_READ = 'question-preview:read';
     public const string QUESTION_PREVIEW_WRITE = 'question-preview:write';
     public const string FEATURE_READ = 'feature:read';

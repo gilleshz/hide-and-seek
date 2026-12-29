@@ -22,6 +22,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use LongitudeOne\Spatial\PHP\Types\Geography\Point;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Log\NullLogger;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
@@ -793,6 +794,7 @@ final class AskedQuestionApiTest extends ApiTestCase
                 new NullLogger(),
             ),
             new NullLogger(),
+            new ArrayAdapter(),
         ));
 
         $game = $client->request('POST', '/api/games', self::AUTH + [
@@ -814,6 +816,14 @@ final class AskedQuestionApiTest extends ApiTestCase
         self::assertInstanceOf(Game::class, $entity);
         $entity->setBoundary(52.0, 13.0, 52.9, 13.9);
         $em->flush();
+
+        $previewUrl = "/api/rounds/{$roundUuid}/weather-preview/temperature";
+        $preview = $client->request('GET', $previewUrl, $this->headersWithToken($seekerToken))->toArray();
+        self::assertSame(10, $preview['size']);
+        self::assertIsArray($preview['values']);
+        self::assertCount(100, $preview['values']);
+        $client->request('GET', $previewUrl, $this->headersWithToken($hiderToken));
+        self::assertResponseStatusCodeSame(400);
 
         $asked = $client->request(
             'POST',
@@ -842,6 +852,15 @@ final class AskedQuestionApiTest extends ApiTestCase
         self::assertNotContains(17, $revealed);
         $answer = $this->questionMessage($client, $gameUuid, 'answer', $asked['uuid']);
         self::assertSame('question.answer.weather_higher', $answer['bodyKey']);
+
+        // "Higher than 12" rules out the south of the grid and keeps the hiders' latitude.
+        $covers = $em->getConnection()->fetchAssociative(
+            'SELECT ST_Covers(geometry::geometry, ST_SetSRID(ST_MakePoint(13.4, 52.7), 4326)) AS hider,
+                    ST_Covers(geometry::geometry, ST_SetSRID(ST_MakePoint(13.4, 52.1), 4326)) AS south
+             FROM possible_area_constraints WHERE label_key = :key',
+            ['key' => 'constraint.weather'],
+        );
+        self::assertSame(['hider' => true, 'south' => false], $covers);
     }
 
     /**

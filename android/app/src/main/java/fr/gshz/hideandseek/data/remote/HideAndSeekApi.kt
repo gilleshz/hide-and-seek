@@ -1,64 +1,65 @@
 package fr.gshz.hideandseek.data.remote
 
-import fr.gshz.hideandseek.data.remote.dto.QuestionCatalogDto
+import fr.gshz.hideandseek.data.remote.dto.AddManualConstraintRequest
+import fr.gshz.hideandseek.data.remote.dto.AddSeekerCandidateMarkerRequest
+import fr.gshz.hideandseek.data.remote.dto.AreaSearchResult
 import fr.gshz.hideandseek.data.remote.dto.AskQuestionRequest
 import fr.gshz.hideandseek.data.remote.dto.AskedQuestionDto
+import fr.gshz.hideandseek.data.remote.dto.BoundaryPreviewRequest
+import fr.gshz.hideandseek.data.remote.dto.BoundaryPreviewResponse
 import fr.gshz.hideandseek.data.remote.dto.CancelQuestionRequest
 import fr.gshz.hideandseek.data.remote.dto.ChatMessageDto
 import fr.gshz.hideandseek.data.remote.dto.ChatMessageReadDto
 import fr.gshz.hideandseek.data.remote.dto.ChatReadCursorDto
+import fr.gshz.hideandseek.data.remote.dto.ClientConfigDto
 import fr.gshz.hideandseek.data.remote.dto.CompleteThermometerRequest
+import fr.gshz.hideandseek.data.remote.dto.DeleteGameRequest
 import fr.gshz.hideandseek.data.remote.dto.FeatureDto
-import fr.gshz.hideandseek.data.remote.dto.AreaSearchResult
-import fr.gshz.hideandseek.data.remote.dto.BoundaryPreviewRequest
-import fr.gshz.hideandseek.data.remote.dto.BoundaryPreviewResponse
 import fr.gshz.hideandseek.data.remote.dto.GameConfigRequest
 import fr.gshz.hideandseek.data.remote.dto.GameCreateRequest
-import fr.gshz.hideandseek.data.remote.dto.IngestFeaturesResponseDto
-import fr.gshz.hideandseek.data.remote.dto.PostChatMessageRequest
-import fr.gshz.hideandseek.data.remote.dto.PostChatReadRequest
 import fr.gshz.hideandseek.data.remote.dto.GameDto
-import fr.gshz.hideandseek.data.remote.dto.HidingZoneDto
-import fr.gshz.hideandseek.data.remote.dto.JoinDto
-import fr.gshz.hideandseek.data.remote.dto.JoinRequest
-import fr.gshz.hideandseek.data.remote.dto.LeaderboardEntryDto
-import fr.gshz.hideandseek.data.remote.dto.AddManualConstraintRequest
-import fr.gshz.hideandseek.data.remote.dto.ManualConstraintDto
-import fr.gshz.hideandseek.data.remote.dto.LeaveRequest
-import fr.gshz.hideandseek.data.remote.dto.LeaveResponseDto
-import fr.gshz.hideandseek.data.remote.dto.QuestionPreviewRequest
-import fr.gshz.hideandseek.data.remote.dto.QuestionPreviewResponseDto
-import fr.gshz.hideandseek.data.remote.dto.DeleteGameRequest
-import fr.gshz.hideandseek.data.remote.dto.ClientConfigDto
-import fr.gshz.hideandseek.data.remote.dto.PossibleAreaDto
-import fr.gshz.hideandseek.data.remote.dto.LocationPingRequest
-import fr.gshz.hideandseek.data.remote.dto.LocationPingResponse
-import fr.gshz.hideandseek.data.remote.dto.PlayerDto
-import fr.gshz.hideandseek.data.remote.dto.ProfileDto
-import fr.gshz.hideandseek.data.remote.dto.ProfileNameRequest
-import fr.gshz.hideandseek.data.remote.dto.RevealQuestionRequest
-import fr.gshz.hideandseek.data.remote.dto.RoundDto
-import fr.gshz.hideandseek.data.remote.dto.RoundStartRequest
-import fr.gshz.hideandseek.data.remote.dto.RoundStopRequest
-import fr.gshz.hideandseek.data.remote.dto.StationDeparturesDto
-import fr.gshz.hideandseek.data.remote.dto.SubscriberTokenDto
-import fr.gshz.hideandseek.data.remote.dto.AddSeekerCandidateMarkerRequest
-import fr.gshz.hideandseek.data.remote.dto.SeekerCandidateMarkerDto
-import fr.gshz.hideandseek.data.remote.dto.SetHidingZoneRequest
-import fr.gshz.hideandseek.data.remote.dto.StreetNetworkDto
-import fr.gshz.hideandseek.data.remote.dto.TeamDto
-import fr.gshz.hideandseek.data.remote.dto.TeamRequest
-import fr.gshz.hideandseek.data.remote.dto.TimeTrapDto
-import fr.gshz.hideandseek.data.remote.dto.TimeTrapResolutionRequest
 import fr.gshz.hideandseek.data.remote.dto.GtfsRealtimeProbeDto
 import fr.gshz.hideandseek.data.remote.dto.GtfsRealtimeProbeRequest
 import fr.gshz.hideandseek.data.remote.dto.GtfsSourceDto
 import fr.gshz.hideandseek.data.remote.dto.GtfsSourceUrlRequest
+import fr.gshz.hideandseek.data.remote.dto.HidingZoneDto
+import fr.gshz.hideandseek.data.remote.dto.IngestFeaturesResponseDto
+import fr.gshz.hideandseek.data.remote.dto.JoinDto
+import fr.gshz.hideandseek.data.remote.dto.JoinRequest
+import fr.gshz.hideandseek.data.remote.dto.LeaderboardEntryDto
+import fr.gshz.hideandseek.data.remote.dto.LeaveRequest
+import fr.gshz.hideandseek.data.remote.dto.LeaveResponseDto
+import fr.gshz.hideandseek.data.remote.dto.LocationPingRequest
+import fr.gshz.hideandseek.data.remote.dto.LocationPingResponse
+import fr.gshz.hideandseek.data.remote.dto.ManualConstraintDto
+import fr.gshz.hideandseek.data.remote.dto.PlayerDto
+import fr.gshz.hideandseek.data.remote.dto.PossibleAreaDto
+import fr.gshz.hideandseek.data.remote.dto.PostChatMessageRequest
+import fr.gshz.hideandseek.data.remote.dto.PostChatReadRequest
+import fr.gshz.hideandseek.data.remote.dto.ProfileDto
+import fr.gshz.hideandseek.data.remote.dto.ProfileNameRequest
+import fr.gshz.hideandseek.data.remote.dto.QuestionCatalogDto
+import fr.gshz.hideandseek.data.remote.dto.QuestionPreviewRequest
+import fr.gshz.hideandseek.data.remote.dto.QuestionPreviewResponseDto
+import fr.gshz.hideandseek.data.remote.dto.RevealQuestionRequest
+import fr.gshz.hideandseek.data.remote.dto.RoundDto
+import fr.gshz.hideandseek.data.remote.dto.RoundStartRequest
+import fr.gshz.hideandseek.data.remote.dto.RoundStopRequest
+import fr.gshz.hideandseek.data.remote.dto.SeekerCandidateMarkerDto
+import fr.gshz.hideandseek.data.remote.dto.SetHidingZoneRequest
+import fr.gshz.hideandseek.data.remote.dto.StationDeparturesDto
+import fr.gshz.hideandseek.data.remote.dto.StreetNetworkDto
+import fr.gshz.hideandseek.data.remote.dto.SubscriberTokenDto
+import fr.gshz.hideandseek.data.remote.dto.TeamDto
+import fr.gshz.hideandseek.data.remote.dto.TeamRequest
+import fr.gshz.hideandseek.data.remote.dto.TimeTrapDto
+import fr.gshz.hideandseek.data.remote.dto.TimeTrapResolutionRequest
 import fr.gshz.hideandseek.data.remote.dto.TransitCatalogSuggestionDto
 import fr.gshz.hideandseek.data.remote.dto.TransitLineDiscoveryRequest
 import fr.gshz.hideandseek.data.remote.dto.TransitLineDto
 import fr.gshz.hideandseek.data.remote.dto.TransitLinePreviewRequest
 import fr.gshz.hideandseek.data.remote.dto.TransitLinePreviewResponse
+import fr.gshz.hideandseek.data.remote.dto.WeatherPreviewDto
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import okhttp3.ResponseBody
@@ -182,6 +183,9 @@ interface HideAndSeekApi {
 
     @POST
     suspend fun resolveTimeTrap(@Url url: String, @Body body: TimeTrapResolutionRequest): TimeTrapDto
+
+    @GET
+    suspend fun getWeatherPreview(@Url url: String): WeatherPreviewDto
 
     @POST
     suspend fun previewQuestion(

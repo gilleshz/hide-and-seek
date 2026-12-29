@@ -59,6 +59,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
@@ -2073,6 +2074,7 @@ final class QuestionServiceTest extends TestCase
             new WeatherService(
                 new OutboundHttpFetcher(new MockHttpClient(), new OutboundUrlGuard(), new NullLogger()),
                 new NullLogger(),
+                new ArrayAdapter(),
             ),
         );
     }
